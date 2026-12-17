@@ -1,0 +1,6 @@
+{
+  "name": "StockPilot AI",
+  "description": "Asisten pengadaan bahan baku dan penjaga margin keuntungan berbasis agen AI otonom untuk pemilik UMKM kuliner.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
