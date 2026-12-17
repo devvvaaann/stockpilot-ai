@@ -1,10 +1,18 @@
 @import "tailwindcss";
 
+/* Brand palette, used with Tailwind's white (#FFFFFF) and black (#000000).
+   Money and charts keep their own green (emerald) and red (rose). */
+@theme {
+  --color-lime: #e1fb15;
+  --color-mint: #32d583;
+  --color-coal: #131313;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #0e0c0a;
-    color: #f5efe6;
+    background-color: #000000;
+    color: #ffffff;
   }
 }
 

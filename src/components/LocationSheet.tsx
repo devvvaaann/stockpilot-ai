@@ -77,18 +77,18 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
       aria-modal="true"
       aria-labelledby="location-sheet-title"
     >
-      <div className="w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl border border-[#D4AF37]/25 bg-[#181411] p-5 space-y-4 shadow-2xl">
+      <div className="w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl border border-lime/25 bg-coal p-5 space-y-4 shadow-2xl">
         <div className="mx-auto h-1 w-10 rounded-full bg-white/15 sm:hidden" />
 
         <div className="flex items-center justify-between">
           <div>
             <h3
               id="location-sheet-title"
-              className="font-serif-display text-lg font-semibold text-[#F5EFE6]"
+              className="font-serif-display text-lg font-semibold text-white"
             >
               Lokasi &amp; Kearifan Lokal
             </h3>
-            <p className="text-xs text-[#A89F91]">
+            <p className="text-xs text-white/65">
               Tema warna, pemasok terbaik, dan harga pasar mengikuti provinsi aktif
             </p>
           </div>
@@ -96,7 +96,7 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup pemilih lokasi"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[#A89F91] hover:bg-white/5"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/65 hover:bg-white/5"
           >
             <X className="w-4 h-4" />
           </button>
@@ -107,10 +107,10 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
           type="button"
           onClick={handleDetectGPS}
           disabled={isLocating}
-          className="w-full min-h-[48px] rounded-2xl border border-[#D4AF37]/35 bg-[#D4AF37]/12 hover:bg-[#D4AF37]/20 px-4 py-3 flex items-center justify-between text-left transition-colors disabled:opacity-60"
+          className="w-full min-h-[48px] rounded-2xl border border-lime/35 bg-lime/12 hover:bg-lime/20 px-4 py-3 flex items-center justify-between text-left transition-colors disabled:opacity-60"
         >
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-[#D4AF37]/20 flex items-center justify-center text-[#E5C158] shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-lime/20 flex items-center justify-center text-lime shrink-0">
               {isLocating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
@@ -118,10 +118,10 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
               )}
             </div>
             <div>
-              <p className="text-sm font-semibold text-[#F5EFE6]">
+              <p className="text-sm font-semibold text-white">
                 {isLocating ? 'Mendeteksi Koordinat GPS...' : 'Deteksi Lokasi GPS Otomatis'}
               </p>
-              <p className="text-[11px] text-[#A89F91]">
+              <p className="text-[11px] text-white/65">
                 Cocokkan posisi perangkat ke sentra pemasok terdekat
               </p>
             </div>
@@ -129,19 +129,19 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
         </button>
 
         {detectedNote && (
-          <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+          <p className="text-[11px] text-mint bg-mint/10 border border-mint/20 rounded-xl px-3 py-2">
             {detectedNote}
           </p>
         )}
 
         {geoError && (
-          <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+          <p className="text-[11px] text-lime bg-lime/10 border border-lime/20 rounded-xl px-3 py-2">
             {geoError}
           </p>
         )}
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-[#A89F91]">
+          <p className="text-xs font-medium text-white/65">
             Atau Pilih Simulasi Provinsi
           </p>
           {(Object.keys(PROVINCE_CONFIGS) as ProvinceId[]).map((pid) => {
@@ -157,8 +157,8 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
                 }}
                 className={`w-full min-h-[60px] rounded-2xl border p-3.5 flex items-center justify-between text-left transition-all ${
                   isSelected
-                    ? 'bg-[#25201B] border-[#D4AF37]/60'
-                    : 'bg-[#1D1916] border-white/10 hover:border-white/20'
+                    ? 'bg-black border-lime/60'
+                    : 'bg-black border-white/10 hover:border-white/20'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -173,20 +173,20 @@ export const LocationSheet: React.FC<LocationSheetProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#F5EFE6]">
+                      <span className="text-sm font-semibold text-white">
                         {prov.name}
                       </span>
-                      <span className="text-[11px] text-[#A89F91]">
+                      <span className="text-[11px] text-white/65">
                         · {prov.localCulinaryNote}
                       </span>
                     </div>
-                    <p className="text-xs text-[#A89F91] truncate">
+                    <p className="text-xs text-white/65 truncate">
                       {prov.businessName}
                     </p>
                   </div>
                 </div>
                 {isSelected && (
-                  <Check className="w-4 h-4 text-[#E5C158] shrink-0 ml-2" />
+                  <Check className="w-4 h-4 text-lime shrink-0 ml-2" />
                 )}
               </button>
             );

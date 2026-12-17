@@ -60,8 +60,8 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
                 disabled={isRunningAgent}
                 className={`w-full min-h-[60px] rounded-2xl border p-3.5 flex items-center justify-between text-left transition-all ${
                   isSelected
-                    ? 'bg-[#231E19] border-[#D4AF37]/60'
-                    : 'bg-[#1A1613] border-white/10 hover:border-white/25'
+                    ? 'bg-coal border-lime/60'
+                    : 'bg-coal border-white/10 hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -76,7 +76,7 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#F5EFE6]">
+                      <span className="text-sm font-semibold text-white">
                         {item.name}
                       </span>
                       <span
@@ -86,13 +86,13 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
                         · {item.localCulinaryNote}
                       </span>
                     </div>
-                    <p className="text-xs text-[#A89F91] truncate">
+                    <p className="text-xs text-white/65 truncate">
                       {item.businessName}
                     </p>
                   </div>
                 </div>
                 {isSelected && (
-                  <Check className="w-4 h-4 text-[#E5C158] shrink-0 ml-2" />
+                  <Check className="w-4 h-4 text-lime shrink-0 ml-2" />
                 )}
               </button>
             );
@@ -107,9 +107,9 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
           accentHex={province.accentHex}
         />
 
-        <p className="text-xs text-[#A89F91] leading-relaxed">
+        <p className="text-xs text-white/65 leading-relaxed">
           Pilih skenario untuk memicu agen otonom menghitung ulang HPP &amp; BEP, memilih pemasok terbaik di{' '}
-          <strong className="text-[#F5EFE6]">{province.name}</strong>, menyusun draf PO, dan memunculkan modal persetujuan.
+          <strong className="text-white">{province.name}</strong>, menyusun draf PO, dan memunculkan modal persetujuan.
         </p>
 
         <div className="space-y-2.5">
@@ -118,9 +118,9 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
             type="button"
             onClick={() => onRunScenario('chili_spike_30')}
             disabled={isRunningAgent}
-            className="w-full min-h-[64px] rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 to-[#1B1714] hover:from-amber-500/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
+            className="w-full min-h-[64px] rounded-2xl border border-lime/35 bg-gradient-to-r from-lime/15 to-coal hover:from-lime/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
           >
-            <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-lime/20 text-lime flex items-center justify-center shrink-0">
               {isRunningAgent && activeScenario === 'chili_spike_30' ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
@@ -128,10 +128,10 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#F5EFE6]">
+              <p className="text-sm font-semibold text-white">
                 Simulasi Harga Cabai Rawit Naik 30%
               </p>
-              <p className="text-[11px] text-[#C7BEB0]">
+              <p className="text-[11px] text-white/75">
                 Hitung ulang BEP, turunkan safety stock 50%, alihkan ke pemasok termurah
               </p>
             </div>
@@ -142,7 +142,7 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
             type="button"
             onClick={() => onRunScenario('chicken_critical_stock')}
             disabled={isRunningAgent}
-            className="w-full min-h-[64px] rounded-2xl border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-[#1B1714] hover:from-rose-500/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
+            className="w-full min-h-[64px] rounded-2xl border border-rose-400/35 bg-gradient-to-r from-rose-500/15 to-coal hover:from-rose-500/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
           >
             <div className="h-10 w-10 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0">
               {isRunningAgent && activeScenario === 'chicken_critical_stock' ? (
@@ -152,10 +152,10 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#F5EFE6]">
+              <p className="text-sm font-semibold text-white">
                 Simulasi Stok Dada Ayam Kritis (Sisa 1,5 kg)
               </p>
-              <p className="text-[11px] text-[#C7BEB0]">
+              <p className="text-[11px] text-white/75">
                 Hitung kebutuhan presisi besok &amp; siapkan PO pengadaan darurat
               </p>
             </div>
@@ -166,9 +166,9 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
             type="button"
             onClick={() => onRunScenario('closing_audit_2100')}
             disabled={isRunningAgent}
-            className="w-full min-h-[64px] rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-r from-[#D4AF37]/15 to-[#1B1714] hover:from-[#D4AF37]/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
+            className="w-full min-h-[64px] rounded-2xl border border-lime/40 bg-gradient-to-r from-lime/15 to-coal hover:from-lime/25 p-4 flex items-center gap-3.5 text-left transition-all disabled:opacity-60"
           >
-            <div className="h-10 w-10 rounded-xl bg-[#D4AF37]/20 text-[#E5C158] flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-lime/20 text-lime flex items-center justify-center shrink-0">
               {isRunningAgent && activeScenario === 'closing_audit_2100' ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
@@ -176,10 +176,10 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#F5EFE6]">
+              <p className="text-sm font-semibold text-white">
                 Jalankan Analisis Tutup Toko (21.00 WIB)
               </p>
-              <p className="text-[11px] text-[#C7BEB0]">
+              <p className="text-[11px] text-white/75">
                 Audit seluruh stok gudang, harga pasar, &amp; susun draf PO lengkap besok
               </p>
             </div>
@@ -190,7 +190,7 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
             type="button"
             onClick={onResetProvinceData}
             disabled={isRunningAgent}
-            className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[#181411] hover:bg-white/5 text-xs font-medium text-[#C7BEB0] inline-flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[44px] rounded-xl border border-white/10 bg-coal hover:bg-white/5 text-xs font-medium text-white/75 inline-flex items-center justify-center gap-2 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset Simulasi ke Kondisi Awal</span>
@@ -202,15 +202,15 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
       {lastToolTraces.length > 0 && (
         <section
           aria-label="Jejak Eksekusi Tool Agen"
-          className="rounded-2xl border border-white/10 bg-[#181411] p-4 space-y-3"
+          className="rounded-2xl border border-white/10 bg-coal p-4 space-y-3"
         >
           <div className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#F5EFE6]">
-              <Cpu className="w-3.5 h-3.5 text-[#E5C158]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+              <Cpu className="w-3.5 h-3.5 text-lime" />
               <span>Jejak Function Calling Agen</span>
             </span>
             {lastEngineSource && (
-              <span className="text-[11px] text-[#E5C158] font-medium">
+              <span className="text-[11px] text-white/65 font-medium">
                 {lastEngineSource}
               </span>
             )}
@@ -220,14 +220,14 @@ export const SimulationTab: React.FC<SimulationTabProps> = ({
             {lastToolTraces.map((trace, i) => (
               <div key={`${trace.toolName}-${i}`} className="text-xs space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num text-[11px] font-semibold text-[#E5C158]">
+                  <span className="font-mono-num text-[11px] font-semibold text-white">
                     {i + 1}. {trace.toolName}()
                   </span>
-                  <span className="font-mono-num text-[10px] text-[#8E8578]">
+                  <span className="font-mono-num text-[10px] text-white/60">
                     {trace.timestamp}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#C7BEB0] leading-snug">
+                <p className="text-[11px] text-white/75 leading-snug">
                   {trace.summary}
                 </p>
               </div>

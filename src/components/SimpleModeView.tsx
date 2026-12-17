@@ -89,8 +89,8 @@ export default function SimpleModeView() {
               onClick={() => setActiveSector(sector.id)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 isActive
-                  ? 'bg-[#D4AF37] text-[#120F0D] font-bold shadow-sm'
-                  : 'bg-[#1A1613] text-[#C7BEB0] border border-white/10 hover:border-[#D4AF37]/40'
+                  ? 'bg-lime text-black font-bold shadow-sm'
+                  : 'bg-coal text-white/75 border border-white/10 hover:border-lime/40'
               }`}
             >
               {sector.emoji} {sector.label}
@@ -102,13 +102,13 @@ export default function SimpleModeView() {
       {/* Form Input Kebutuhan Toko oleh User */}
       <form
         onSubmit={handleAddItem}
-        className="rounded-2xl border border-[#D4AF37]/30 bg-[#1D1916] p-4 space-y-3"
+        className="rounded-2xl border border-lime/30 bg-coal p-4 space-y-3"
       >
         <div>
-          <p className="text-xs font-bold text-[#F5EFE6]">
+          <p className="text-xs font-bold text-white">
             + Tambah Kebutuhan {currentSector.label}
           </p>
-          <p className="text-[11px] text-[#A89F91]">
+          <p className="text-[11px] text-white/65">
             Masukkan barang yang dibutuhkan toko agar langsung dipantau AI
           </p>
         </div>
@@ -119,7 +119,7 @@ export default function SimpleModeView() {
             value={itemName}
             onChange={(e) => setItemName(e.target.value)}
             placeholder="Nama barang (misal: Gas LPG 3kg, Kopi Sachet)"
-            className="w-full rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+            className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-lime/60"
             required
           />
           <div className="grid grid-cols-2 gap-2">
@@ -128,7 +128,7 @@ export default function SimpleModeView() {
               value={qtyNote}
               onChange={(e) => setQtyNote(e.target.value)}
               placeholder="Jumlah (misal: 5 tabung)"
-              className="rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+              className="rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-lime/60"
             />
             <input
               type="number"
@@ -136,14 +136,14 @@ export default function SimpleModeView() {
               value={currentPrice}
               onChange={(e) => setCurrentPrice(e.target.value)}
               placeholder="Harga sekarang (Rp)"
-              className="rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+              className="rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-lime/60"
             />
           </div>
           <div className="flex gap-2">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="flex-1 rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] focus:outline-none focus:border-[#D4AF37]/60"
+              className="flex-1 rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white focus:outline-none focus:border-lime/60"
             >
               <option value="Kebutuhan Toko">Kebutuhan Toko</option>
               <option value="Bahan Utama">Bahan Utama</option>
@@ -152,7 +152,7 @@ export default function SimpleModeView() {
             </select>
             <button
               type="submit"
-              className="rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#120F0D] hover:bg-[#E5C158] transition"
+              className="rounded-xl bg-lime px-4 py-2 text-xs font-bold text-black hover:bg-lime/85 transition"
             >
               Tambah
             </button>
@@ -161,11 +161,11 @@ export default function SimpleModeView() {
       </form>
 
       {/* Ringkasan Kenaikan Harga */}
-      <div className="rounded-xl bg-amber-950/40 border border-amber-400/25 p-3.5">
-        <p className="text-[11px] font-semibold text-amber-300">
+      <div className="rounded-xl bg-lime/10 border border-lime/30 p-3.5">
+        <p className="text-[11px] font-semibold text-lime">
           Pantauan Cepat • {currentSector.label}
         </p>
-        <p className="text-sm font-bold text-[#F5EFE6] mt-0.5">
+        <p className="text-sm font-bold text-white mt-0.5">
           {allAlerts.length} barang dipantau hari ini
         </p>
       </div>
@@ -181,7 +181,7 @@ export default function SimpleModeView() {
           return (
             <div
               key={alert.id}
-              className={`rounded-2xl border bg-[#1B1714] p-4 shadow-sm transition ${
+              className={`rounded-2xl border bg-coal p-4 shadow-sm transition ${
                 isIgnored ? 'opacity-50 border-white/5' : 'border-white/10'
               }`}
             >
@@ -189,16 +189,16 @@ export default function SimpleModeView() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#D6CEC2]">
+                    <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/85">
                       {alert.category}
                     </span>
                     {isCustom && (
-                      <span className="inline-block rounded-md bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-semibold text-[#E5C158]">
+                      <span className="inline-block rounded-md bg-lime/20 px-2 py-0.5 text-[10px] font-semibold text-lime">
                         Input Kamu
                       </span>
                     )}
                   </div>
-                  <h3 className="text-sm font-bold text-[#F5EFE6] mt-1.5">
+                  <h3 className="text-sm font-bold text-white mt-1.5">
                     {alert.itemName}
                   </h3>
                 </div>
@@ -210,7 +210,7 @@ export default function SimpleModeView() {
                     <button
                       type="button"
                       onClick={() => handleDeleteCustom(alert.id)}
-                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-[#A89F91] hover:text-rose-300"
+                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/65 hover:text-rose-300"
                     >
                       Hapus
                     </button>
@@ -219,23 +219,23 @@ export default function SimpleModeView() {
               </div>
 
               <div className="mt-2 flex items-baseline gap-2 text-xs">
-                <span className="text-[#7E766B] line-through">
+                <span className="text-white/60 line-through">
                   Rp{alert.oldPrice.toLocaleString('id-ID')}
                 </span>
                 <span className="font-bold text-rose-300">
                   Rp{alert.newPrice.toLocaleString('id-ID')}
                 </span>
-                <span className="text-[11px] text-[#A89F91]">
+                <span className="text-[11px] text-white/65">
                   (+Rp{diff.toLocaleString('id-ID')})
                 </span>
               </div>
 
               {/* Bagian 2: Rekomendasi Solusi AI */}
-              <div className="mt-3 rounded-xl bg-emerald-950/50 border border-emerald-400/25 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+              <div className="mt-3 rounded-xl bg-mint/10 border border-mint/25 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-mint">
                   Rekomendasi Solusi AI
                 </p>
-                <p className="text-xs text-[#F5EFE6] mt-1 leading-relaxed">
+                <p className="text-xs text-white mt-1 leading-relaxed">
                   {alert.aiRecommendation}
                 </p>
                 <p className="text-[11px] font-semibold text-emerald-300 mt-1.5">
@@ -245,11 +245,11 @@ export default function SimpleModeView() {
 
               {/* Tombol Aksi */}
               {isApproved ? (
-                <div className="mt-3 rounded-xl bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-300">
+                <div className="mt-3 rounded-xl bg-mint/15 py-2 text-center text-xs font-bold text-mint">
                   ✓ Solusi AI disetujui
                 </div>
               ) : isIgnored ? (
-                <div className="mt-3 rounded-xl bg-white/5 py-2 text-center text-xs font-medium text-[#A89F91]">
+                <div className="mt-3 rounded-xl bg-white/5 py-2 text-center text-xs font-medium text-white/65">
                   Diabaikan
                 </div>
               ) : (
@@ -257,14 +257,14 @@ export default function SimpleModeView() {
                   <button
                     type="button"
                     onClick={() => handleIgnore(alert.id)}
-                    className="flex-1 rounded-xl border border-white/15 py-2 text-xs font-semibold text-[#C7BEB0] hover:bg-white/5"
+                    className="flex-1 rounded-xl border border-white/15 py-2 text-xs font-semibold text-white/75 hover:bg-white/5"
                   >
                     Abaikan
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApprove(alert.id)}
-                    className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                    className="flex-1 rounded-xl bg-lime py-2 text-xs font-semibold text-black hover:bg-lime/85"
                   >
                     Setujui Solusi
                   </button>

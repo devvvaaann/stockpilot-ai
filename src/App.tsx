@@ -487,7 +487,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0908] text-[#F5EFE6] relative overflow-x-hidden">
+    <div className="min-h-screen bg-black text-white relative overflow-x-hidden">
       {/* Subtle Desktop Ambient Backdrop matching Active Province */}
       <div
         aria-hidden="true"
@@ -498,14 +498,14 @@ export default function App() {
       />
 
       {/* Centered Mobile Shell (430px–460px premium feel) */}
-      <div className="relative mx-auto w-full max-w-[460px] min-h-screen bg-[#120F0D] border-x border-white/[0.07] shadow-2xl flex flex-col">
+      <div className="relative mx-auto w-full max-w-[460px] min-h-screen bg-black border-x border-white/[0.07] shadow-2xl flex flex-col">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 backdrop-blur-md bg-[#120F0D]/92 border-b border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 backdrop-blur-md bg-black/92 border-b border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-serif-display text-[21px] font-semibold leading-tight tracking-tight text-[#F5EFE6]">
+            <h1 className="font-serif-display text-[21px] font-semibold leading-tight tracking-tight text-white">
               StockPilot AI
             </h1>
-            <p className="text-[11px] text-[#A89F91] truncate">
+            <p className="text-[11px] text-white/65 truncate">
               Asisten Belanja &amp; Margin UMKM
             </p>
           </div>
@@ -518,7 +518,7 @@ export default function App() {
             style={{
               borderColor: `${activeProvince.accentHex}55`,
               backgroundColor: `${activeProvince.accentHex}18`,
-              color: '#F5EFE6',
+              color: '#FFFFFF',
             }}
           >
             <MapPin
@@ -586,7 +586,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[420px] rounded-xl border border-[#D4AF37]/40 bg-[#1E1914]/95 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-[#F5EFE6] shadow-xl text-center"
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[420px] rounded-xl border border-lime/40 bg-coal/95 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-white shadow-xl text-center"
           >
             {toastMessage}
           </div>
@@ -595,7 +595,7 @@ export default function App() {
         {/* Fixed 4-Tab Bottom Navigation Bar */}
         <nav
           aria-label="Navigasi utama"
-          className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[460px] bg-[#14110E]/95 backdrop-blur-md border-t border-white/10"
+          className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[460px] bg-black/95 backdrop-blur-md border-t border-white/10"
         >
           <div className="grid grid-cols-4 h-[64px] items-center">
             {(
@@ -625,18 +625,18 @@ export default function App() {
                     <Icon
                       className="w-5 h-5 transition-colors"
                       style={{
-                        color: isActive ? '#E5C158' : '#8E8578',
+                        color: isActive ? '#E1FB15' : 'rgba(255, 255, 255, 0.6)',
                       }}
                     />
                     {'badge' in tab && tab.badge > 0 && (
-                      <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D4AF37] text-[#120F0D] text-[10px] font-mono-num font-bold flex items-center justify-center">
+                      <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-lime text-black text-[10px] font-mono-num font-bold flex items-center justify-center">
                         {tab.badge}
                       </span>
                     )}
                   </div>
                   <span
                     className={`text-[10px] font-medium whitespace-nowrap ${
-                      isActive ? 'text-[#E5C158]' : 'text-[#8E8578]'
+                      isActive ? 'text-lime' : 'text-white/60'
                     }`}
                   >
                     {tab.label}
@@ -668,7 +668,6 @@ export default function App() {
       <ProactiveAlertModal
         alert={activeAlert}
         po={activeAlertPO}
-        accentHex={activeProvince.accentLightHex}
         isDispatching={Boolean(isDispatchingId)}
         onDismiss={handleDismissPO}
         onApproveAndSend={handleApproveAndSendPO}

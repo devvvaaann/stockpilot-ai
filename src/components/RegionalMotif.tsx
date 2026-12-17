@@ -24,7 +24,7 @@ export const RegionalMotif: React.FC<RegionalMotifProps> = ({
         />
         <path
           d="M20 74C40 50 75 50 95 74C115 50 150 50 170 74C190 98 220 98 240 74"
-          stroke="#D4AF37"
+          stroke="#E1FB15"
           strokeWidth="1.2"
         />
         <path
@@ -34,7 +34,7 @@ export const RegionalMotif: React.FC<RegionalMotifProps> = ({
         />
         <path
           d="M70 142C90 124 120 124 140 142C160 124 190 124 210 142"
-          stroke="#D4AF37"
+          stroke="#E1FB15"
           strokeWidth="1"
         />
       </svg>
@@ -73,7 +73,7 @@ export const RegionalMotif: React.FC<RegionalMotifProps> = ({
                 cy={cy}
                 rx="14"
                 ry="8"
-                stroke="#D4AF37"
+                stroke="#E1FB15"
                 strokeWidth="1.1"
               />
               <ellipse
@@ -81,10 +81,10 @@ export const RegionalMotif: React.FC<RegionalMotifProps> = ({
                 cy={cy}
                 rx="14"
                 ry="8"
-                stroke="#D4AF37"
+                stroke="#E1FB15"
                 strokeWidth="1.1"
               />
-              <circle cx={cx} cy={cy} r="3" fill="#D4AF37" />
+              <circle cx={cx} cy={cy} r="3" fill="#E1FB15" />
             </g>
           ))
         )}
@@ -110,7 +110,7 @@ export const RegionalMotif: React.FC<RegionalMotifProps> = ({
             />
             <polygon
               points={`${cx},${cy - 10} ${cx + 10},${cy} ${cx},${cy + 10} ${cx - 10},${cy}`}
-              stroke="#D4AF37"
+              stroke="#E1FB15"
               strokeWidth="1"
             />
           </g>
@@ -127,18 +127,18 @@ interface SectionOrnamentTitleProps {
 
 export const SectionOrnamentTitle: React.FC<SectionOrnamentTitleProps> = ({
   title,
-  accentHex = '#D4AF37',
+  accentHex = '#E1FB15',
 }) => {
   return (
     <div className="flex items-center gap-3 py-1">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D4AF37]/30 to-[#D4AF37]/50" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-lime/30 to-lime/50" />
       <div className="flex items-center gap-2 shrink-0">
         <span
           aria-hidden="true"
           className="inline-block h-1.5 w-1.5 rotate-45"
           style={{ backgroundColor: accentHex }}
         />
-        <h2 className="font-serif-display text-[15px] font-semibold tracking-wide text-[#F5EFE6] whitespace-nowrap">
+        <h2 className="font-serif-display text-[15px] font-semibold tracking-wide text-white whitespace-nowrap">
           {title}
         </h2>
         <span
@@ -147,7 +147,7 @@ export const SectionOrnamentTitle: React.FC<SectionOrnamentTitleProps> = ({
           style={{ backgroundColor: accentHex }}
         />
       </div>
-      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D4AF37]/30 to-[#D4AF37]/50" />
+      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-lime/30 to-lime/50" />
     </div>
   );
 };
