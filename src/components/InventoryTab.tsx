@@ -42,7 +42,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
           accentHex={province.accentHex}
         />
 
-        <div className="rounded-2xl border border-white/10 bg-[#1B1714] divide-y divide-white/10">
+        <div className="rounded-2xl border border-white/10 bg-coal divide-y divide-white/10">
           {ingredients.map((ing) => {
             const pct = Math.min(
               100,
@@ -58,8 +58,8 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
             const barColor = isCritical
               ? '#F43F5E'
               : isWarning
-                ? '#F59E0B'
-                : province.accentHex;
+                ? '#E1FB15'
+                : '#10B981';
 
             const statusLabel = isCritical
               ? 'Kritis'
@@ -72,7 +72,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-[13px] font-semibold text-[#F5EFE6] truncate">
+                      <h3 className="text-[13px] font-semibold text-white truncate">
                         {ing.name}
                       </h3>
                       <span
@@ -80,14 +80,14 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                           isCritical
                             ? 'bg-rose-500/15 text-rose-300'
                             : isWarning
-                              ? 'bg-amber-500/15 text-amber-300'
+                              ? 'bg-lime/15 text-lime'
                               : 'bg-emerald-500/15 text-emerald-300'
                         }`}
                       >
                         {statusLabel}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#A89F91] font-mono-num">
+                    <p className="text-[11px] text-white/65 font-mono-num">
                       Sisa {formatDecimalID(ing.currentStock)} / {ing.maxCapacity}{' '}
                       {ing.unit} · Batas aman {formatDecimalID(ing.safetyStock)}{' '}
                       {ing.unit}
@@ -100,7 +100,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                       type="button"
                       onClick={() => onAdjustStock(ing.id, -0.5)}
                       aria-label={`Kurangi stok ${ing.name}`}
-                      className="min-h-[36px] min-w-[36px] rounded-lg border border-white/10 bg-[#14110E] flex items-center justify-center text-[#C7BEB0] hover:text-white hover:border-[#D4AF37]/40"
+                      className="min-h-[36px] min-w-[36px] rounded-lg border border-white/10 bg-black flex items-center justify-center text-white/75 hover:text-white hover:border-lime/40"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -108,7 +108,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                       type="button"
                       onClick={() => onAdjustStock(ing.id, 0.5)}
                       aria-label={`Tambah stok ${ing.name}`}
-                      className="min-h-[36px] min-w-[36px] rounded-lg border border-white/10 bg-[#14110E] flex items-center justify-center text-[#C7BEB0] hover:text-white hover:border-[#D4AF37]/40"
+                      className="min-h-[36px] min-w-[36px] rounded-lg border border-white/10 bg-black flex items-center justify-center text-white/75 hover:text-white hover:border-lime/40"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -126,7 +126,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                   />
                   <div
                     title="Batas Safety Stock"
-                    className="absolute top-0 bottom-0 w-0.5 bg-[#F5EFE6]/75"
+                    className="absolute top-0 bottom-0 w-0.5 bg-white ring-1 ring-black"
                     style={{ left: `${safetyPct}%` }}
                   />
                 </div>
@@ -147,39 +147,39 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
           {bepResult.menuDetails.map((detail) => (
             <div
               key={detail.menu.id}
-              className="rounded-2xl border border-white/10 bg-[#1B1714] p-3.5 space-y-2"
+              className="rounded-2xl border border-white/10 bg-coal p-3.5 space-y-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-[13px] font-semibold text-[#F5EFE6]">
+                  <h3 className="text-[13px] font-semibold text-white">
                     {detail.menu.name}
                   </h3>
-                  <p className="text-[11px] text-[#A89F91]">
+                  <p className="text-[11px] text-white/65">
                     {detail.menu.localTag} · Est. {detail.menu.estimatedDailyPortions}{' '}
                     porsi/hari
                   </p>
                 </div>
-                <span className="font-mono-num text-xs font-semibold text-[#E5C158] shrink-0">
+                <span className="font-mono-num text-xs font-semibold text-white shrink-0">
                   Jual {formatRupiah(detail.menu.sellingPrice)}
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-[11px]">
                 <div>
-                  <span className="text-[#A89F91] block">HPP Bahan+Ops</span>
-                  <span className="font-mono-num font-semibold text-[#F5EFE6]">
+                  <span className="text-white/65 block">HPP Bahan+Ops</span>
+                  <span className="font-mono-num font-semibold text-white">
                     {formatRupiah(detail.hpp)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#A89F91] block">Laba Kotor</span>
+                  <span className="text-white/65 block">Laba Kotor</span>
                   <span className="font-mono-num font-semibold text-emerald-400">
                     {formatRupiah(detail.marginPerPortion)} ({detail.marginPct}%)
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[#A89F91] block">BEP Solo</span>
-                  <span className="font-mono-num font-semibold text-[#F5EFE6]">
+                  <span className="text-white/65 block">BEP Solo</span>
+                  <span className="font-mono-num font-semibold text-white">
                     {detail.bepPortionsSolo} porsi
                   </span>
                 </div>
@@ -210,8 +210,8 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                 onClick={() => setSelectedIngredientId(ing.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   active
-                    ? 'bg-[#D4AF37] text-[#120F0D]'
-                    : 'bg-[#1D1916] text-[#C7BEB0] border border-white/10'
+                    ? 'bg-lime text-black'
+                    : 'bg-coal text-white/75 border border-white/10'
                 }`}
               >
                 {ing.name}
@@ -228,8 +228,8 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                 key={item.supplier.id}
                 className={`rounded-2xl border p-3.5 space-y-2 ${
                   isTop
-                    ? 'bg-[#221D17] border-[#D4AF37]/45'
-                    : 'bg-[#1B1714] border-white/10'
+                    ? 'bg-coal border-lime/45'
+                    : 'bg-coal border-white/10'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -238,20 +238,20 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                       <span
                         className={`inline-flex items-center justify-center h-5 w-5 rounded-md text-[11px] font-mono-num font-bold ${
                           isTop
-                            ? 'bg-[#D4AF37] text-[#120F0D]'
-                            : 'bg-white/10 text-[#C7BEB0]'
+                            ? 'bg-lime text-black'
+                            : 'bg-white/10 text-white/75'
                         }`}
                       >
                         #{idx + 1}
                       </span>
-                      <h4 className="text-[13px] font-semibold text-[#F5EFE6] truncate">
+                      <h4 className="text-[13px] font-semibold text-white truncate">
                         {item.supplier.name}
                       </h4>
                       {isTop && (
-                        <Award className="w-3.5 h-3.5 text-[#E5C158] shrink-0" />
+                        <Award className="w-3.5 h-3.5 text-lime shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-[#A89F91] mt-0.5 flex items-center gap-1">
+                    <p className="text-[11px] text-white/65 mt-0.5 flex items-center gap-1">
                       <MapPin className="w-3 h-3 shrink-0" />
                       <span className="truncate">
                         {item.supplier.city} · {item.supplier.district} ({item.supplier.distanceKm} km)
@@ -260,22 +260,22 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
                   </div>
 
                   <div className="text-right shrink-0">
-                    <p className="font-mono-num text-xs font-semibold text-[#E5C158]">
+                    <p className="font-mono-num text-xs font-semibold text-white">
                       {formatRupiah(item.unitPrice)}/{selectedIngredient?.unit}
                     </p>
-                    <p className="text-[10px] text-[#A89F91] font-mono-num">
+                    <p className="text-[10px] text-white/65 font-mono-num">
                       Ongkir {formatRupiah(item.supplier.shippingCost)}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[#C7BEB0] pt-1.5 border-t border-white/10">
+                <div className="flex items-center justify-between text-[11px] text-white/75 pt-1.5 border-t border-white/10">
                   <span className="inline-flex items-center gap-1">
-                    <Truck className="w-3 h-3 text-[#A89F91]" />
+                    <Truck className="w-3 h-3 text-white/65" />
                     <span>{item.supplier.stockAvailability}</span>
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono-num">
-                    <Star className="w-3 h-3 text-[#E5C158] fill-[#E5C158]" />
+                    <Star className="w-3 h-3 text-lime fill-lime" />
                     <span>{item.supplier.rating}</span>
                   </span>
                 </div>

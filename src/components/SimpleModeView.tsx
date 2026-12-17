@@ -32,8 +32,8 @@ export default function SimpleModeView() {
               onClick={() => setActiveSector(sector.id)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-lime text-black shadow-sm'
+                  : 'bg-white text-black/80 border border-black/10 hover:bg-black/5'
               }`}
             >
               {sector.emoji} {sector.label}
@@ -43,11 +43,11 @@ export default function SimpleModeView() {
       </div>
 
       {/* Ringkasan Kenaikan Harga */}
-      <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
-        <p className="text-xs font-semibold text-amber-800">
+      <div className="rounded-xl bg-lime p-3.5">
+        <p className="text-xs font-semibold text-black">
           Pantauan Cepat • {currentSector.label}
         </p>
-        <p className="text-sm font-bold text-slate-900 mt-0.5">
+        <p className="text-sm font-bold text-coal mt-0.5">
           {currentSector.alerts.length} barang mengalami kenaikan harga hari ini
         </p>
       </div>
@@ -63,16 +63,16 @@ export default function SimpleModeView() {
             <div
               key={alert.id}
               className={`rounded-2xl border bg-white p-4 shadow-sm transition ${
-                isIgnored ? 'opacity-50 border-slate-200' : 'border-slate-200'
+                isIgnored ? 'opacity-50 border-black/10' : 'border-black/10'
               }`}
             >
               {/* Bagian 1: Info Kenaikan Harga */}
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  <span className="inline-block rounded-md bg-black/5 px-2 py-0.5 text-[11px] font-medium text-black/70">
                     {alert.category}
                   </span>
-                  <h3 className="text-base font-bold text-slate-900 mt-1">
+                  <h3 className="text-base font-bold text-coal mt-1">
                     {alert.itemName}
                   </h3>
                 </div>
@@ -82,23 +82,23 @@ export default function SimpleModeView() {
               </div>
 
               <div className="mt-2 flex items-baseline gap-2 text-sm">
-                <span className="text-slate-400 line-through">
+                <span className="text-black/60 line-through">
                   Rp{alert.oldPrice.toLocaleString('id-ID')}
                 </span>
                 <span className="font-bold text-red-600">
                   Rp{alert.newPrice.toLocaleString('id-ID')}
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-black/60">
                   (+Rp{diff.toLocaleString('id-ID')})
                 </span>
               </div>
 
               {/* Bagian 2: Rekomendasi Solusi AI */}
-              <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              <div className="mt-3 rounded-xl bg-mint/10 border border-mint/40 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-coal">
                   Rekomendasi Solusi AI
                 </p>
-                <p className="text-sm text-slate-800 mt-1 leading-relaxed">
+                <p className="text-sm text-coal mt-1 leading-relaxed">
                   {alert.aiRecommendation}
                 </p>
                 <p className="text-xs font-semibold text-emerald-700 mt-1.5">
@@ -108,11 +108,11 @@ export default function SimpleModeView() {
 
               {/* Tombol Aksi */}
               {isApproved ? (
-                <div className="mt-3 rounded-lg bg-emerald-600/10 py-2 text-center text-xs font-bold text-emerald-700">
+                <div className="mt-3 rounded-lg bg-mint/15 py-2 text-center text-xs font-bold text-coal">
                   ✓ Solusi AI disetujui
                 </div>
               ) : isIgnored ? (
-                <div className="mt-3 rounded-lg bg-slate-100 py-2 text-center text-xs font-medium text-slate-500">
+                <div className="mt-3 rounded-lg bg-black/5 py-2 text-center text-xs font-medium text-black/60">
                   Diabaikan
                 </div>
               ) : (
@@ -120,14 +120,14 @@ export default function SimpleModeView() {
                   <button
                     type="button"
                     onClick={() => handleIgnore(alert.id)}
-                    className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    className="flex-1 rounded-xl border border-black/10 py-2 text-xs font-semibold text-black/70 hover:bg-black/5"
                   >
                     Abaikan
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApprove(alert.id)}
-                    className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="flex-1 rounded-xl bg-lime py-2 text-xs font-semibold text-black hover:bg-lime/80"
                   >
                     Setujui Solusi
                   </button>
