@@ -1,13 +1,70 @@
 import React, { useState } from 'react';
-import { SECTORS_DATA, SectorId } from '../data/sectors';
+import { SECTORS_DATA, SectorId, SimplePriceAlert } from '../data/sectors';
 
 export default function SimpleModeView() {
   const [activeSector, setActiveSector] = useState<SectorId>('kuliner');
   const [approvedIds, setApprovedIds] = useState<string[]>([]);
   const [ignoredIds, setIgnoredIds] = useState<string[]>([]);
 
+  // Menyimpan daftar barang tambahan yang diinput sendiri oleh user per sektor
+  const [customItems, setCustomItems] = useState<Record<SectorId, SimplePriceAlert[]>>({
+    kuliner: [],
+    kelontong: [],
+    kopi: [],
+    laundry: [],
+  });
+
+  // State untuk form input user
+  const [itemName, setItemName] = useState('');
+  const [category, setCategory] = useState('Kebutuhan Toko');
+  const [qtyNote, setQtyNote] = useState('');
+  const [currentPrice, setCurrentPrice] = useState('');
+
   const currentSector =
     SECTORS_DATA.find((s) => s.id === activeSector) || SECTORS_DATA[0];
+
+  // Gabungkan barang bawaan + barang yang diinput sendiri oleh user
+  const allAlerts = [...customItems[activeSector], ...currentSector.alerts];
+
+  const handleAddItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = itemName.trim();
+    const parsedPrice = Number(currentPrice) || 25000;
+    if (!trimmedName) return;
+
+    const oldEstimatedPrice = Math.round(parsedPrice * 0.9);
+    const diffPercent = Math.round(
+      ((parsedPrice - oldEstimatedPrice) / oldEstimatedPrice) * 100
+    );
+
+    const newItem: SimplePriceAlert = {
+      id: `custom-${Date.now()}`,
+      itemName: qtyNote.trim() ? `${trimmedName} (${qtyNote.trim()})` : trimmedName,
+      category: category.trim() || 'Input Mandiri',
+      oldPrice: oldEstimatedPrice,
+      newPrice: parsedPrice,
+      changePercent: diffPercent,
+      aiRecommendation: `AI memantau harga ${trimmedName}. Disarankan cek stok cadangan dan bandingkan dengan agen grosir terdekat sebelum kulakan.`,
+      savingsText: 'Potensi hemat s.d. 10%',
+    };
+
+    setCustomItems((prev) => ({
+      ...prev,
+      [activeSector]: [newItem, ...prev[activeSector]],
+    }));
+
+    // Reset form
+    setItemName('');
+    setQtyNote('');
+    setCurrentPrice('');
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    setCustomItems((prev) => ({
+      ...prev,
+      [activeSector]: prev[activeSector].filter((item) => item.id !== id),
+    }));
+  };
 
   const handleApprove = (id: string) => {
     setApprovedIds((prev) => [...prev, id]);
@@ -32,8 +89,8 @@ export default function SimpleModeView() {
               onClick={() => setActiveSector(sector.id)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#D4AF37] text-[#120F0D] font-bold shadow-sm'
+                  : 'bg-[#1A1613] text-[#C7BEB0] border border-white/10 hover:border-[#D4AF37]/40'
               }`}
             >
               {sector.emoji} {sector.label}
@@ -42,19 +99,81 @@ export default function SimpleModeView() {
         })}
       </div>
 
+      {/* Form Input Kebutuhan Toko oleh User */}
+      <form
+        onSubmit={handleAddItem}
+        className="rounded-2xl border border-[#D4AF37]/30 bg-[#1D1916] p-4 space-y-3"
+      >
+        <div>
+          <p className="text-xs font-bold text-[#F5EFE6]">
+            + Tambah Kebutuhan {currentSector.label}
+          </p>
+          <p className="text-[11px] text-[#A89F91]">
+            Masukkan barang yang dibutuhkan toko agar langsung dipantau AI
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <input
+            type="text"
+            value={itemName}
+            onChange={(e) => setItemName(e.target.value)}
+            placeholder="Nama barang (misal: Gas LPG 3kg, Kopi Sachet)"
+            className="w-full rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+            required
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={qtyNote}
+              onChange={(e) => setQtyNote(e.target.value)}
+              placeholder="Jumlah (misal: 5 tabung)"
+              className="rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+            />
+            <input
+              type="number"
+              min={0}
+              value={currentPrice}
+              onChange={(e) => setCurrentPrice(e.target.value)}
+              placeholder="Harga sekarang (Rp)"
+              className="rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#D4AF37]/60"
+            />
+          </div>
+          <div className="flex gap-2">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="flex-1 rounded-xl border border-white/10 bg-[#120F0D] px-3 py-2 text-xs text-[#F5EFE6] focus:outline-none focus:border-[#D4AF37]/60"
+            >
+              <option value="Kebutuhan Toko">Kebutuhan Toko</option>
+              <option value="Bahan Utama">Bahan Utama</option>
+              <option value="Sembako">Sembako</option>
+              <option value="Operasional">Operasional</option>
+            </select>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#120F0D] hover:bg-[#E5C158] transition"
+            >
+              Tambah
+            </button>
+          </div>
+        </div>
+      </form>
+
       {/* Ringkasan Kenaikan Harga */}
-      <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
-        <p className="text-xs font-semibold text-amber-800">
+      <div className="rounded-xl bg-amber-950/40 border border-amber-400/25 p-3.5">
+        <p className="text-[11px] font-semibold text-amber-300">
           Pantauan Cepat • {currentSector.label}
         </p>
-        <p className="text-sm font-bold text-slate-900 mt-0.5">
-          {currentSector.alerts.length} barang mengalami kenaikan harga hari ini
+        <p className="text-sm font-bold text-[#F5EFE6] mt-0.5">
+          {allAlerts.length} barang dipantau hari ini
         </p>
       </div>
 
       {/* Daftar Kartu Kenaikan Harga + Solusi AI */}
       <div className="space-y-3">
-        {currentSector.alerts.map((alert) => {
+        {allAlerts.map((alert) => {
+          const isCustom = alert.id.startsWith('custom-');
           const isApproved = approvedIds.includes(alert.id);
           const isIgnored = ignoredIds.includes(alert.id);
           const diff = alert.newPrice - alert.oldPrice;
@@ -62,57 +181,75 @@ export default function SimpleModeView() {
           return (
             <div
               key={alert.id}
-              className={`rounded-2xl border bg-white p-4 shadow-sm transition ${
-                isIgnored ? 'opacity-50 border-slate-200' : 'border-slate-200'
+              className={`rounded-2xl border bg-[#1B1714] p-4 shadow-sm transition ${
+                isIgnored ? 'opacity-50 border-white/5' : 'border-white/10'
               }`}
             >
               {/* Bagian 1: Info Kenaikan Harga */}
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                    {alert.category}
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900 mt-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#D6CEC2]">
+                      {alert.category}
+                    </span>
+                    {isCustom && (
+                      <span className="inline-block rounded-md bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-semibold text-[#E5C158]">
+                        Input Kamu
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-sm font-bold text-[#F5EFE6] mt-1.5">
                     {alert.itemName}
                   </h3>
                 </div>
-                <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
-                  +{alert.changePercent}%
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-rose-500/20 border border-rose-400/30 px-2.5 py-0.5 text-xs font-bold text-rose-300">
+                    +{alert.changePercent}%
+                  </span>
+                  {isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustom(alert.id)}
+                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-[#A89F91] hover:text-rose-300"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="mt-2 flex items-baseline gap-2 text-sm">
-                <span className="text-slate-400 line-through">
+              <div className="mt-2 flex items-baseline gap-2 text-xs">
+                <span className="text-[#7E766B] line-through">
                   Rp{alert.oldPrice.toLocaleString('id-ID')}
                 </span>
-                <span className="font-bold text-red-600">
+                <span className="font-bold text-rose-300">
                   Rp{alert.newPrice.toLocaleString('id-ID')}
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-[11px] text-[#A89F91]">
                   (+Rp{diff.toLocaleString('id-ID')})
                 </span>
               </div>
 
               {/* Bagian 2: Rekomendasi Solusi AI */}
-              <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              <div className="mt-3 rounded-xl bg-emerald-950/50 border border-emerald-400/25 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-300">
                   Rekomendasi Solusi AI
                 </p>
-                <p className="text-sm text-slate-800 mt-1 leading-relaxed">
+                <p className="text-xs text-[#F5EFE6] mt-1 leading-relaxed">
                   {alert.aiRecommendation}
                 </p>
-                <p className="text-xs font-semibold text-emerald-700 mt-1.5">
+                <p className="text-[11px] font-semibold text-emerald-300 mt-1.5">
                   Potensi: {alert.savingsText}
                 </p>
               </div>
 
               {/* Tombol Aksi */}
               {isApproved ? (
-                <div className="mt-3 rounded-lg bg-emerald-600/10 py-2 text-center text-xs font-bold text-emerald-700">
+                <div className="mt-3 rounded-xl bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-300">
                   ✓ Solusi AI disetujui
                 </div>
               ) : isIgnored ? (
-                <div className="mt-3 rounded-lg bg-slate-100 py-2 text-center text-xs font-medium text-slate-500">
+                <div className="mt-3 rounded-xl bg-white/5 py-2 text-center text-xs font-medium text-[#A89F91]">
                   Diabaikan
                 </div>
               ) : (
@@ -120,14 +257,14 @@ export default function SimpleModeView() {
                   <button
                     type="button"
                     onClick={() => handleIgnore(alert.id)}
-                    className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    className="flex-1 rounded-xl border border-white/15 py-2 text-xs font-semibold text-[#C7BEB0] hover:bg-white/5"
                   >
                     Abaikan
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApprove(alert.id)}
-                    className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="flex-1 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
                   >
                     Setujui Solusi
                   </button>
