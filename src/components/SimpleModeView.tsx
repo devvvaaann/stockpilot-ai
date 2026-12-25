@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SECTORS_DATA, SectorId, SimplePriceAlert } from '../data/sectors';
+import { getItemImageUrl } from '../utils/imagehelper';
 
 export default function SimpleModeView() {
   const [activeSector, setActiveSector] = useState<SectorId>('kuliner');
@@ -185,24 +186,36 @@ export default function SimpleModeView() {
                 isIgnored ? 'opacity-50 border-white/5' : 'border-white/10'
               }`}
             >
-              {/* Bagian 1: Info Kenaikan Harga */}
+          {/* Bagian 1: Info Kenaikan Harga */}
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/85">
-                      {alert.category}
-                    </span>
-                    {isCustom && (
-                      <span className="inline-block rounded-md bg-lime/20 px-2 py-0.5 text-[10px] font-semibold text-lime">
-                        Input Kamu
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <img
+                    src={getItemImageUrl(alert.itemName)}
+                    alt={alert.itemName}
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://placehold.co/400x300/1B1714/D4AF37?text=Stok';
+                    }}
+                    className="h-12 w-12 rounded-xl object-cover border border-white/10 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#D6CEC2]">
+                        {alert.category}
                       </span>
-                    )}
+                      {isCustom && (
+                        <span className="inline-block rounded-md bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-semibold text-[#E5C158]">
+                          Input Kamu
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold text-[#F5EFE6] mt-1 truncate">
+                      {alert.itemName}
+                    </h3>
                   </div>
-                  <h3 className="text-sm font-bold text-white mt-1.5">
-                    {alert.itemName}
-                  </h3>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <span className="rounded-full bg-rose-500/20 border border-rose-400/30 px-2.5 py-0.5 text-xs font-bold text-rose-300">
                     +{alert.changePercent}%
                   </span>
@@ -210,7 +223,7 @@ export default function SimpleModeView() {
                     <button
                       type="button"
                       onClick={() => handleDeleteCustom(alert.id)}
-                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/65 hover:text-rose-300"
+                      className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-[#A89F91] hover:text-rose-300"
                     >
                       Hapus
                     </button>
