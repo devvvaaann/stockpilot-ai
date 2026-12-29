@@ -1,4 +1,4 @@
-import { ProvinceConfig, ProvinceId } from '../types/stockpilot';
+import { ProvinceConfig, ProvinceId } from '../types/stockpilot.js';
 
 export const PROVINCE_CONFIGS: Record<ProvinceId, ProvinceConfig> = {
   'jawa-barat': {
