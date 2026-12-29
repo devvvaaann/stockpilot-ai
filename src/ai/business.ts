@@ -24,7 +24,7 @@ export interface Business {
   orders: PurchaseOrder[];
 }
 
-const MAX_ORDERS = 40;
+export const MAX_ORDERS = 40;
 const STATUSES: PurchaseOrder['status'][] = [
   'Menunggu Persetujuan',
   'Terkirim ke Pemasok',

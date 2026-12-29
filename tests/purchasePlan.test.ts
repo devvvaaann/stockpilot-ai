@@ -213,7 +213,7 @@ test('tells how far the whole stall gets, also when only one ingredient is bough
   assert.equal(plan.stallCoveredBefore, 32);
   assert.equal(plan.coveredAfter, 110);
   assert.equal(plan.stallCoveredAfter, 51);
-  assert.equal(plan.nextToRunOut, 'Cabai Rawit Merah');
+  assert.deepEqual(plan.runsOutNext, { name: 'Cabai Rawit Merah', afterPortions: 51 });
 });
 
 test('a budget is for the whole shopping, so waiting drafts are replaced, not counted as paid', () => {
@@ -237,4 +237,27 @@ test('a budget for one ingredient, or an exact order, leaves waiting drafts alon
   assert.deepEqual(planPurchase(business, { budget: 200_000, ingredientIds: ['cabai-rawit'] }).replacedDrafts, none);
   assert.deepEqual(planPurchase(business, { budget: 200_000, items: [{ ingredientId: 'cabai-rawit', qty: 1 }] }).replacedDrafts, none);
   assert.deepEqual(planPurchase(business).replacedDrafts, none);
+});
+
+test('tells what the day earns without and with the purchase', () => {
+  const { dayProfitBefore, dayProfitAfter } = planPurchase(stall());
+  assert.equal(dayProfitBefore, -215_748);
+  assert.equal(dayProfitAfter, 87_115);
+});
+
+test('tells the least money that brings the day to break-even', () => {
+  const { breakEven } = planPurchase(stall(), { budget: 300_000 });
+  assert.equal(breakEven!.portions, 88);
+  assert.equal(planPurchase(stall(), { budget: breakEven!.total }).stallCoveredAfter, 88);
+  assert.equal(planPurchase(stall(), { budget: breakEven!.total - 1 }).stallCoveredAfter, 87);
+});
+
+test('leaves break-even out when the stock is there already, it is out of reach, or only some goods are bought', () => {
+  const full = stall();
+  for (const ing of full.ingredients) ing.currentStock = ing.maxCapacity;
+  assert.equal(planPurchase(full).breakEven, null);
+  assert.equal(planPurchase(stall(), { portions: 50 }).breakEven, null);
+  assert.equal(planPurchase(stall(), { ingredientIds: ['dada-ayam'] }).breakEven, null);
+  const loss = stall('jawa-barat', { ingredient: { 'dada-ayam': { marketPrice: 500_000 } } });
+  assert.equal(planPurchase(loss).breakEven, null);
 });

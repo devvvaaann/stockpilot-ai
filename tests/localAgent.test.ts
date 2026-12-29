@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ChatEvent, ChatTurn } from '../src/ai/chat.js';
 import { answerLocally } from '../src/ai/localAgent.js';
+import { planPurchase } from '../src/ai/purchasePlan.js';
 import { runTool } from '../src/ai/tools.js';
 import { understand, type Request } from '../src/ai/understand.js';
 import { collectNumbers, findUnverified } from '../src/ai/verify.js';
+import { rupiah } from '../src/ai/wording.js';
 import { draftOrder, PROVINCES, stall } from './helpers.js';
 
 const read = (text: string, province: Parameters<typeof stall>[0] = 'jawa-barat', before: Request | null = null) =>
@@ -146,12 +148,27 @@ test('a budget answer names the portions reached and gives a card within the bud
   assert.match(text, new RegExp(`${card.coveredAfter} dari 110 porsi`));
 });
 
-test('a budget that stops short of all portions tells what the day would earn', () => {
-  const { text, steps } = ask(stall(), 'modal 500rb beli apa dulu?');
-  // 87 portions earn 87 x 3.882,86 - 340.000.
-  assert.match(text, /87 porsi itu terjual semua, hari itu rugi Rp2\.191/);
-  assert.match(text, /balik modal di 88 porsi/);
-  assert.equal(steps.length, 2);
+test('a budget that stops short of break-even tells the loss and the least that avoids it', () => {
+  const { text, steps } = ask(stall(), 'modal 400rb beli apa dulu?');
+  // 78 portions earn 78 x 3.882,86 - 340.000.
+  assert.match(text, /78 porsi itu terjual semua, hari itu rugi Rp37\.137/);
+  const { breakEven } = planPurchase(stall(), { budget: 400_000 });
+  assert.match(text, new RegExp(`balik modal di 88 porsi, belanjanya minimal ${rupiah(breakEven!.total).replace('.', '\\.')}`));
+  assert.equal(steps.length, 1);
+});
+
+test('a budget between break-even and all portions tells the profit, without a warning', () => {
+  const { text } = ask(stall(), 'modal 600rb beli apa dulu?');
+  assert.match(text, /terjual semua, hari itu untung Rp\d/);
+  assert.doesNotMatch(text, /minimal/);
+});
+
+test('an answer to read in a busy kitchen stays short', () => {
+  const orders = [draftOrder('jawa-barat', 'jb-unggas-jaya', { 'dada-ayam': 14.5 })];
+  for (const line of ['modal 400rb beli apa dulu?', 'hari ini harus apa?', 'kalau ayam naik 20%', 'belanja untuk 110 porsi']) {
+    const { text } = ask(stall('jawa-barat', { orders }), line);
+    assert.ok(text.split(/\s+/).length <= 80, `${line}: ${text.split(/\s+/).length} words\n${text}`);
+  }
 });
 
 test('a budget answer says that it replaces the draft that no longer fits', () => {
@@ -202,6 +219,52 @@ test('admits it when a question is outside its reach', () => {
   const { text, steps } = ask(stall(), 'siapa presiden amerika');
   assert.match(text, /belum paham/i);
   assert.deepEqual(steps, []);
+});
+
+test('without eggs it names the dish that stops, not the whole stall', () => {
+  const noEggs = stall('jawa-barat', { ingredient: { 'telur-ayam': { currentStock: 0 } } });
+  const { text } = ask(noEggs, 'hari ini harus apa?');
+  assert.match(text, /32 dari 110 porsi/);
+  assert.match(text, /Telur Ayam Negeri habis, jadi Ayam Geprek Telur Dadar Cikur belum bisa dijual/);
+});
+
+test('without the main ingredient it says that nothing can be sold, and why that costs money', () => {
+  const noChicken = stall('jawa-barat', { ingredient: { 'dada-ayam': { currentStock: 0 } } });
+  const { text } = ask(noChicken, 'hari ini harus apa?');
+  assert.match(text, /Dada Ayam Fillet habis, jadi belum bisa jualan/);
+  assert.match(text, /rugi Rp340\.000 karena biaya tetap jalan terus/);
+  assert.doesNotMatch(text, /semuanya laku/);
+});
+
+test('a day that earns something without shopping is compared with a full day', () => {
+  const nearlyFull = stall('jawa-barat', {
+    ingredient: Object.fromEntries(stall().ingredients.map((i) => [i.id, { currentStock: i.id === 'dada-ayam' ? 14 : i.maxCapacity }])),
+  });
+  const { text } = ask(nearlyFull, 'hari ini harus apa?');
+  // 14 kg of chicken is 100 portions, and those earn 100 x 3.882,86 - 340.000.
+  assert.match(text, /besok untung Rp48\.286, padahal bisa untung Rp87\.115/);
+});
+
+test('stock that is only enough thanks to waiting drafts is not called enough', () => {
+  const card = ask(stall(), 'belanja untuk 110 porsi').cards[0];
+  assert.ok(card.kind === 'orders');
+  const drafts = card.orders.map((o) =>
+    draftOrder('jawa-barat', o.supplierId, Object.fromEntries(o.lines.map((l) => [l.ingredientId, l.qty])))
+  );
+  const { text, cards } = ask(stall('jawa-barat', { orders: drafts }), 'siapkan belanja untuk 110 porsi');
+  assert.deepEqual(cards, []);
+  assert.match(text, /Tidak perlu belanja lagi/);
+  assert.match(text, /draf yang menunggu persetujuan/);
+  assert.match(text, /Setujui drafnya di tab Pesanan/);
+});
+
+test('when only one ingredient was asked about, only that one is called enough', () => {
+  const { text } = ask(stall(), 'telur perlu beli berapa untuk 40 porsi tanpa cadangan');
+  assert.match(text, /Telur Ayam Negeri sudah cukup untuk 40 porsi\./);
+});
+
+test('eggs are counted in portions of the dish that uses them', () => {
+  assert.match(ask(stall(), 'telur sisa berapa?').text, /Telur Ayam Negeri 3 kg, cukup 50 porsi Ayam Geprek Telur Dadar Cikur, perlu 30/);
 });
 
 test('a stock note above the storeroom size is questioned', () => {

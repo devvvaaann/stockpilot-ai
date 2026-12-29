@@ -1,11 +1,9 @@
 import type { GoogleGenAI } from '@google/genai';
 import type { RequestHandler } from 'express';
 import { loadBusiness, sanitizeState } from '../src/ai/business.js';
-import type { ChatEvent, ChatTurn } from '../src/ai/chat.js';
+import { MAX_TEXT, MAX_TURNS, type ChatEvent, type ChatTurn } from '../src/ai/chat.js';
 import { answerWithGemini } from './gemini.js';
 
-const MAX_TURNS = 12;
-const MAX_TEXT = 2_000;
 const HOUR = 3_600_000;
 
 /** Lets each visitor ask `limit` questions an hour. Counts in memory, so per running server. */
@@ -66,6 +64,8 @@ export function chatRoute(
     res.on('close', () => ownerLeft.abort());
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    // Tells the app at once that an answer is on its way.
+    res.flushHeaders();
     const send = (event: ChatEvent | { type: 'failed' }) => res.write(`${JSON.stringify(event)}\n`);
     try {
       for await (const event of answerWithGemini(ai, loadBusiness(state), turns, ownerLeft.signal)) {

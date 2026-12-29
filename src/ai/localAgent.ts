@@ -6,7 +6,15 @@ import type { PlanOptions, PurchasePlan } from './purchasePlan.js';
 import type { SupplierComparison } from './suppliers.js';
 import { runTool, toolDefinitions } from './tools.js';
 import { understand, type Request } from './understand.js';
-import { amount, percent, profitWords, rupiah } from './wording.js';
+import {
+  amount,
+  dayWithoutShopping,
+  listNames,
+  percent,
+  profitWords,
+  rupiah,
+  shortageSentences,
+} from './wording.js';
 
 /**
  * The assistant without Gemini: fixed rules pick the tools and write the answer.
@@ -14,11 +22,12 @@ import { amount, percent, profitWords, rupiah } from './wording.js';
  */
 
 type Use = (tool: string, args?: object) => object;
-type Answer = (string | false | null | undefined)[];
+type Sentence = string | false | null | undefined;
+/** One entry per paragraph. */
+type Answer = Sentence[];
 
+const paragraph = (...sentences: Sentence[]) => sentences.filter(Boolean).join(' ');
 const bullets = (lines: string[]) => lines.map((line) => `- ${line}`).join('\n');
-const listNames = (names: string[]) =>
-  names.length > 1 ? `${names.slice(0, -1).join(', ')} dan ${names.at(-1)}` : names[0];
 
 const EXAMPLES = bullets([
   'Modal 500rb, beli apa dulu?',
@@ -30,51 +39,75 @@ const EXAMPLES = bullets([
 
 /* ---- Sentences about a result ---- */
 
-function planSentences(plan: PurchasePlan, options: PlanOptions): Answer {
+function planSentences(plan: PurchasePlan, options: PlanOptions, business: Business): Answer {
   const { usualSupplier: usual, singleSupplier: single } = plan;
+  const inDrafts = plan.inDrafts.map((i) => `${i.name} ${amount(i.qty, i.unit)}`).join(', ');
   if (!plan.orders.length) {
-    return plan.coveredBefore < plan.target
+    if (plan.coveredBefore < plan.target) {
+      return [
+        `Modal ${rupiah(plan.budget ?? 0)} belum cukup untuk menambah satu porsi pun. Minimal ${rupiah(plan.smallestUsefulBudget)}, sudah dengan ongkir.`,
+      ];
+    }
+    const spare = options.includeSafetyStock === false ? '' : ' beserta cadangannya';
+    const asked = options.ingredientIds?.map((id) => business.ingredients.find((i) => i.id === id)!.name);
+    return inDrafts
       ? [
-          `Modal ${rupiah(plan.budget ?? 0)} belum cukup untuk menambah satu porsi pun. Minimal ${rupiah(plan.smallestUsefulBudget)}, sudah dengan ongkir.`,
+          `Tidak perlu belanja lagi. Dengan draf yang menunggu persetujuan, stok cukup untuk **${plan.target} porsi**${spare}: ${inDrafts}.`,
+          'Setujui drafnya di tab Pesanan supaya terkirim.',
         ]
-      : [`Tidak perlu belanja. Stok sudah cukup untuk ${plan.target} porsi beserta cadangannya.`];
+      : [`Tidak perlu belanja. ${asked?.length ? listNames(asked) : 'Stok'} sudah cukup untuk ${plan.target} porsi${spare}.`];
   }
 
   const from =
     plan.orders.length > 1 ? `dari ${plan.orders.length} pemasok` : `di ${plan.orders[0].supplierName}`;
-  const complete = plan.coveredAfter >= plan.target;
-  const inDrafts = plan.inDrafts.map((i) => `${i.name} ${amount(i.qty, i.unit)}`).join(', ');
+  const { target, breakEven, runsOutNext } = plan;
+  const reached = plan.stallCoveredAfter;
+  const partOfBudget = plan.budget !== null && plan.coveredAfter < target;
   let verdict: string;
   if (options.items) {
     verdict = `Pesanan ini ${rupiah(plan.total)} ${from}, ongkir sudah termasuk.`;
-  } else if (plan.budget !== null && !complete) {
-    verdict = `Dengan modal ${rupiah(plan.budget)}, stok bisa cukup untuk **${plan.stallCoveredAfter} dari ${plan.target} porsi**, dari ${plan.stallCoveredBefore} sekarang. Sisa uang ${rupiah(plan.budgetLeft ?? 0)}.`;
+  } else if (partOfBudget) {
+    verdict = `Dengan modal ${rupiah(plan.budget!)}, stok bisa cukup untuk **${reached} dari ${target} porsi**, dari ${plan.stallCoveredBefore} sekarang.`;
   } else if (plan.budget !== null) {
     const spare = plan.safetyShare === 1 ? ' beserta cadangan penuh' : plan.safetyShare > 0 ? ' dan sebagian cadangan' : '';
-    verdict = `Modal ${rupiah(plan.budget)} cukup untuk **${plan.target} porsi**${spare}. Belanjanya ${rupiah(plan.total)} ${from}, sisa uang ${rupiah(plan.budgetLeft ?? 0)}.`;
+    verdict = `Modal ${rupiah(plan.budget)} cukup untuk **${target} porsi**${spare}. Belanjanya ${rupiah(plan.total)} ${from}, sisa uang ${rupiah(plan.budgetLeft ?? 0)}.`;
   } else {
-    verdict = `Belanja termurah untuk **${plan.target} porsi** ${rupiah(plan.total)} ${from}, ongkir sudah termasuk.`;
+    verdict = `Belanja termurah untuk **${target} porsi** ${rupiah(plan.total)} ${from}, ongkir sudah termasuk.`;
   }
 
   return [
-    verdict,
-    plan.stallCoveredAfter < plan.target &&
-      `Setelah itu yang habis duluan ${plan.nextToRunOut}, di ${plan.stallCoveredAfter} porsi.` +
-        (options.items || complete ? '' : ` Untuk ${plan.target} porsi perlu ${rupiah(plan.needTotal)}.`),
-    usual && usual.saving > 0 && `Lebih hemat ${rupiah(usual.saving)} dibanding beli semuanya di ${usual.name}.`,
-    usual &&
-      usual.saving < 0 &&
-      `Di ${usual.name} sebenarnya lebih murah ${rupiah(-usual.saving)}, tapi stoknya terbatas.`,
-    single &&
-      `Kalau mau satu pemasok saja: ${single.name}, ${rupiah(single.total)} (lebih mahal ${rupiah(single.extraCost)}).`,
-    inDrafts &&
-      (options.items
-        ? `Ingat, di draf yang menunggu sudah ada ${inDrafts}.`
-        : `Sudah dikurangi draf yang menunggu persetujuan: ${inDrafts}.`),
-    plan.replacedDrafts.total > 0 &&
-      `Draf lama ${rupiah(plan.replacedDrafts.total)} diganti rencana ini, supaya semua belanja masuk modal.`,
-    ...plan.overCapacity.map(
-      (o) => `Perhatian, gudang hanya muat ${amount(o.capacity, o.unit)} ${o.name}, nanti jadi ${amount(o.after, o.unit)}.`
+    paragraph(
+      verdict,
+      !partOfBudget &&
+        reached < target &&
+        `Setelah itu yang habis duluan ${runsOutNext.name}, di ${runsOutNext.afterPortions} porsi.`
+    ),
+    partOfBudget &&
+      paragraph(
+        `Kalau ${reached} porsi itu terjual semua, hari itu ${profitWords(plan.dayProfitAfter)}.`,
+        breakEven &&
+          plan.dayProfitAfter < 0 &&
+          `Supaya balik modal di ${breakEven.portions} porsi, belanjanya minimal ${rupiah(breakEven.total)}.`,
+        `Untuk ${target} porsi perlu ${rupiah(plan.needTotal)}.`
+      ),
+    paragraph(
+      usual && usual.saving > 0 && `Lebih hemat ${rupiah(usual.saving)} dibanding beli semuanya di ${usual.name}.`,
+      usual &&
+        usual.saving < 0 &&
+        `Di ${usual.name} sebenarnya lebih murah ${rupiah(-usual.saving)}, tapi stoknya terbatas.`,
+      single &&
+        `Kalau mau satu pemasok saja: ${single.name}, ${rupiah(single.total)} (lebih mahal ${rupiah(single.extraCost)}).`
+    ),
+    paragraph(
+      inDrafts &&
+        (options.items
+          ? `Ingat, di draf yang menunggu sudah ada ${inDrafts}.`
+          : `Sudah dikurangi draf yang menunggu persetujuan: ${inDrafts}.`),
+      plan.replacedDrafts.total > 0 &&
+        `Draf lama ${rupiah(plan.replacedDrafts.total)} diganti rencana ini, supaya semua belanja masuk modal.`,
+      ...plan.overCapacity.map(
+        (o) => `Perhatian, gudang hanya muat ${amount(o.capacity, o.unit)} ${o.name}, nanti jadi ${amount(o.after, o.unit)}.`
+      )
     ),
   ];
 }
@@ -85,7 +118,7 @@ function breakEvenSentence({ before, after }: ProfitSimulation): string | null {
     return after.portions === before.portions ? null : `Balik modal tetap di ${after.bepPortions} porsi.`;
   }
   if (before.bepPortions === null) return `Balik modal jadi di ${after.bepPortions} porsi.`;
-  return `Balik modal bergeser dari ${before.bepPortions} ke ${after.bepPortions} porsi, sedangkan yang terjual ${after.portions} porsi per hari.`;
+  return `Balik modal bergeser dari ${before.bepPortions} ke ${after.bepPortions} porsi, sedangkan yang terjual ${after.portions}.`;
 }
 
 function simulationVerdict({ before, after, profitChange }: ProfitSimulation): string {
@@ -134,27 +167,33 @@ function answer(request: Request, business: Business, use: Use): Answer {
 
     case 'brief': {
       const { stock, profit, orders } = use('get_business_overview') as {
-        stock: {
+        stock: Pick<Coverage, 'dayProfit' | 'stops' | 'menus'> & {
           portionsNeeded: number;
           portionsCovered: number;
           portionsCoveredWithWaitingDrafts: number;
-          runsOutFirst: string;
-          enoughForBreakEven: boolean;
         };
-        profit: { breakEvenPortions: number | null };
+        profit: { breakEvenPortions: number | null; dailyProfit: number };
         orders: { waitingForApproval: number; waitingTotal: number };
       };
       const enough = stock.portionsCovered >= stock.portionsNeeded;
+      const bep = profit.breakEvenPortions;
       const { plan } = use('propose_purchase_order') as { plan: PurchasePlan };
       return [
         enough
           ? `Stok cukup untuk semua **${stock.portionsNeeded} porsi** besok.`
-          : `Stok sekarang cukup untuk **${stock.portionsCovered} dari ${stock.portionsNeeded} porsi** besok. Yang habis duluan ${stock.runsOutFirst}.`,
-        profit.breakEvenPortions !== null &&
-          !enough &&
-          (stock.enoughForBreakEven
-            ? `Itu sudah di atas titik balik modal, ${profit.breakEvenPortions} porsi.`
-            : `Balik modal baru di ${profit.breakEvenPortions} porsi, jadi besok rugi kalau tidak belanja dulu.`),
+          : paragraph(
+              `Stok sekarang cukup untuk **${stock.portionsCovered} dari ${stock.portionsNeeded} porsi** besok.`,
+              ...shortageSentences(stock),
+              dayWithoutShopping({
+                covered: stock.portionsCovered,
+                dayProfit: stock.dayProfit,
+                profitAtTarget: profit.dailyProfit,
+              }),
+              bep !== null &&
+                stock.portionsCovered > 0 &&
+                stock.portionsCovered < bep &&
+                `Balik modal baru di ${bep} porsi.`
+            ),
         orders.waitingForApproval > 0 &&
           `Ada ${orders.waitingForApproval} draf pesanan menunggu persetujuan, ${rupiah(orders.waitingTotal)}. Kalau itu datang, stok cukup ${stock.portionsCoveredWithWaitingDrafts} porsi.`,
         plan.orders.length > 0 &&
@@ -167,18 +206,8 @@ function answer(request: Request, business: Business, use: Use): Answer {
       const missing = (request.withoutQty ?? []).map(
         (id) => business.ingredients.find((i) => i.id === id)!.name
       );
-      const [verdict, ...details] = planSentences(plan, request.options);
-      const reached = plan.stallCoveredAfter;
-      const day =
-        plan.budget !== null && plan.orders.length > 0 && reached > 0 && reached < plan.target
-          ? (use('simulate_profit', { portions: reached }) as ProfitSimulation).after
-          : null;
       return [
-        verdict,
-        day &&
-          `Kalau ${reached} porsi itu terjual semua, hari itu ${profitWords(day.dailyProfit)}` +
-            (day.bepPortions === null ? '.' : `, karena balik modal di ${day.bepPortions} porsi.`),
-        ...details,
+        ...planSentences(plan, request.options, business),
         missing.length > 0 && `Jumlah ${listNames(missing)} belum disebut, jadi belum dimasukkan.`,
       ];
     }
@@ -187,7 +216,10 @@ function answer(request: Request, business: Business, use: Use): Answer {
       const { portions, ingredientIds } = request;
       const coverage = use('check_stock', { portions, ingredientIds }) as Coverage;
       const describe = (i: Coverage['items'][number]) =>
-        `${i.name} ${amount(i.stock, i.unit)}, cukup ${i.coversPortions} porsi` +
+        `${i.name} ${amount(i.stock, i.unit)}, cukup ` +
+        (i.onlyFor
+          ? `${i.onlyFor.covers} porsi ${listNames(i.onlyFor.menus)}, perlu ${i.onlyFor.wanted}`
+          : `${i.coversPortions} porsi`) +
         (i.shortQty > 0 ? `, kurang ${amount(i.shortQty, i.unit)}` : '');
       if (ingredientIds) return [`Untuk ${coverage.target} porsi:`, bullets(coverage.items.map(describe))];
       return [
@@ -258,7 +290,7 @@ function answer(request: Request, business: Business, use: Use): Answer {
         const { plan } = use('propose_purchase_order', { portions: whatIf.portions }) as { plan: PurchasePlan };
         return [
           `Kalau ${whatIf.portions} porsi terjual semua, hari itu **${profitWords(simulation.after.dailyProfit)}**. Hari biasa ${profitWords(simulation.before.dailyProfit)}.`,
-          ...planSentences(plan, {}),
+          ...planSentences(plan, {}, business),
         ];
       }
 
@@ -267,10 +299,12 @@ function answer(request: Request, business: Business, use: Use): Answer {
         ? (use('recommend_menu_price', { ingredientPrices: whatIf.ingredientPrices }) as { advice: MenuPriceAdvice[] }).advice
         : [];
       return [
-        simulationVerdict(simulation),
-        breakEvenSentence(simulation),
-        simulation.limits.length > 0 &&
-          `Batas harga supaya tidak rugi: ${simulation.limits.map((l) => `${l.name} ${rupiah(l.maxPrice)} per ${l.unit}`).join(', ')}.`,
+        paragraph(
+          simulationVerdict(simulation),
+          breakEvenSentence(simulation),
+          simulation.limits.length > 0 &&
+            `Batas harga supaya tidak rugi: ${simulation.limits.map((l) => `${l.name} ${rupiah(l.maxPrice)} per ${l.unit}`).join(', ')}.`
+        ),
         rises.length > 0 && 'Supaya untung per porsi tetap sama, harga jualnya perlu jadi:',
         rises.length > 0 &&
           bullets(rises.map((a) => `${a.name} **${rupiah(a.suggestedPrice)}**, sekarang ${rupiah(a.currentPrice)}`)),

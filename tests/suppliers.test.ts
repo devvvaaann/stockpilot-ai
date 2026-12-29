@@ -40,5 +40,6 @@ test('a supplier with limited stock never ranks first, however cheap', () => {
 
 test('with enough stock the comparison uses one day of cooking', () => {
   const business = stall('jawa-barat', { ingredient: { 'telur-ayam': { currentStock: 15 } } });
-  assert.equal(compareSuppliers(business, 'telur-ayam').qty, 4.4);
+  // 30 portions of the only dish with egg, 0.06 kg each.
+  assert.equal(compareSuppliers(business, 'telur-ayam').qty, 1.8);
 });

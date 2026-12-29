@@ -8,6 +8,7 @@ import {
   tomorrowPortions,
   waitingDraftQty,
 } from './coverage.js';
+import { profitOf } from './profit.js';
 
 export interface PlanOptions {
   /** Most the owner wants to spend on all the shopping, delivery included. */
@@ -58,7 +59,10 @@ export interface PurchasePlan {
   /** Portions the whole stall can sell before and afterwards, and what then limits it. */
   stallCoveredBefore: number;
   stallCoveredAfter: number;
-  nextToRunOut: string;
+  runsOutNext: { name: string; afterPortions: number };
+  /** What the day earns when all portions the stall can then make are sold. */
+  dayProfitBefore: number;
+  dayProfitAfter: number;
   /** How much of the spare stock is included: 0 is none, 1 is all of it. */
   safetyShare: number;
   orders: PlanOrder[];
@@ -71,6 +75,8 @@ export interface PurchasePlan {
   fullTotal: number;
   /** Least money that buys at least one more portion. 0 when all are covered. */
   smallestUsefulBudget: number;
+  /** Least money that gets the day to break-even. Null when the stock is enough for that already, or it is out of reach. */
+  breakEven: { portions: number; total: number } | null;
   postponed: NamedQty[];
   /** Goods in waiting drafts that were counted as on their way. */
   inDrafts: NamedQty[];
@@ -255,6 +261,10 @@ export function planPurchase(business: Business, options: PlanOptions = {}): Pur
     .map((supplier) => ({ name: supplier.name, total: priceAt(quantities, supplier) }))
     .sort((a, b) => a.total - b.total);
   const stall = { ...business, orders };
+  const asIs = portionCoverage(stall, { portions: target, withDrafts: true });
+  const { bepPortions } = profitOf(business);
+  const canBreakEven =
+    !wanted?.length && bepPortions !== null && bepPortions <= target && asIs.dayProfit < 0;
   const afterwards = portionCoverage(stall, {
     portions: target,
     withDrafts: true,
@@ -265,9 +275,11 @@ export function planPurchase(business: Business, options: PlanOptions = {}): Pur
     target,
     coveredBefore,
     coveredAfter: level,
-    stallCoveredBefore: portionCoverage(stall, { portions: target, withDrafts: true }).covered,
+    stallCoveredBefore: asIs.covered,
     stallCoveredAfter: afterwards.covered,
-    nextToRunOut: afterwards.items[0].name,
+    runsOutNext: { name: afterwards.items[0].name, afterPortions: afterwards.items[0].coversPortions },
+    dayProfitBefore: asIs.dayProfit,
+    dayProfitAfter: afterwards.dayProfit,
     safetyShare,
     orders: planned,
     total: split.total,
@@ -277,6 +289,7 @@ export function planPurchase(business: Business, options: PlanOptions = {}): Pur
     needTotal,
     fullTotal,
     smallestUsefulBudget: coveredBefore < target ? costOf(coveredBefore + 1, 0) : 0,
+    breakEven: canBreakEven ? { portions: bepPortions, total: costOf(bepPortions, 0) } : null,
     postponed: [...complete]
       .map(([ing, qty]) => named(ing, qty - (quantities.get(ing) ?? 0)))
       .filter((item) => item.qty > 0),

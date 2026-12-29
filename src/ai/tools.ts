@@ -1,9 +1,9 @@
 import { formatDecimalID, formatRupiah } from '../utils/calculations.js';
 import type { Business } from './business.js';
-import { portionCoverage } from './coverage.js';
+import { portionCoverage, type Coverage } from './coverage.js';
 import { findIngredient, findMenu, findSupplier } from './names.js';
 import { adviseMenuPrices, profitOf, simulateProfit, type WhatIf } from './profit.js';
-import { newProposalId, type Proposal } from './proposals.js';
+import { newProposalId, planBasis, type Proposal } from './proposals.js';
 import { planPurchase, type PlanOptions, type PurchasePlan } from './purchasePlan.js';
 import { compareSuppliers } from './suppliers.js';
 import { profitWords } from './wording.js';
@@ -182,7 +182,7 @@ export function toolDefinitions(business: Business): ToolDefinition[] {
       name: 'check_stock',
       label: 'Menghitung stok jadi porsi',
       description:
-        'Menghitung setiap bahan cukup untuk berapa porsi dan kurang berapa, untuk besok atau untuk jumlah porsi tertentu.',
+        'Menghitung setiap bahan cukup untuk berapa porsi dan kurang berapa, untuk besok atau untuk jumlah porsi tertentu. "stops" memberi bahan yang habis dan menu yang berhenti karenanya, "dayProfit" laba hari itu bila semua porsi yang cukup bahannya terjual.',
       parameters: object({
         portions: { ...NUMBER, description: 'Jumlah porsi yang ingin disiapkan.' },
         ingredientIds: list(ingredient, 'Batasi ke bahan ini saja.'),
@@ -192,7 +192,7 @@ export function toolDefinitions(business: Business): ToolDefinition[] {
       name: 'plan_purchase',
       label: 'Mencari belanja termurah',
       description:
-        'Menghitung belanja paling murah yang mungkin: jumlah tiap bahan, dibagi ke pemasok mana, ongkir, dan selisih dengan pemasok langganan. Dengan modal terbatas, hasilnya porsi terbanyak yang bisa dicapai. Hanya menghitung, tidak membuat pesanan.',
+        'Menghitung belanja paling murah yang mungkin: jumlah tiap bahan, dibagi ke pemasok mana, ongkir, dan selisih dengan pemasok langganan. Dengan modal terbatas, hasilnya porsi terbanyak yang bisa dicapai, dan "breakEven" memberi belanja minimal supaya hari itu balik modal. "dayProfitBefore" dan "dayProfitAfter" adalah laba hari itu tanpa dan dengan belanja ini. Hanya menghitung, tidak membuat pesanan.',
       parameters: purchase,
     },
     {
@@ -284,6 +284,11 @@ export function toolDefinitions(business: Business): ToolDefinition[] {
   ];
 }
 
+function stockSummary({ covered, target, stops }: Coverage): string {
+  if (!stops.length) return `Stok cukup untuk ${target} porsi`;
+  return `Stok cukup ${covered} dari ${target} porsi, ${stops[0].name} habis duluan`;
+}
+
 function planSummary(plan: PurchasePlan): string {
   if (!plan.orders.length) return 'Tidak ada yang bisa atau perlu dibeli';
   return `${plan.orders.length} pemasok, total ${formatRupiah(plan.total)}, cukup ${plan.stallCoveredAfter} porsi`;
@@ -296,7 +301,6 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
     const profit = profitOf(business);
     const plan = planPurchase(business);
     const waiting = business.orders.filter((o) => o.status === 'Menunggu Persetujuan');
-    const enoughForBreakEven = profit.bepPortions !== null && coverage.covered >= profit.bepPortions;
     return {
       result: {
         stall: business.province.businessName,
@@ -305,8 +309,9 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
           portionsNeeded: coverage.target,
           portionsCovered: coverage.covered,
           portionsCoveredWithWaitingDrafts: withDrafts.covered,
-          runsOutFirst: coverage.items[0].name,
-          enoughForBreakEven,
+          dayProfit: coverage.dayProfit,
+          stops: coverage.stops,
+          menus: coverage.menus,
           ingredients: coverage.items,
         },
         priceChanges: business.ingredients
@@ -330,13 +335,14 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
           total: plan.total,
           suppliers: plan.orders.map((o) => o.supplierName),
           usualSupplier: plan.usualSupplier,
+          toBreakEven: plan.breakEven,
         },
         orders: {
           waitingForApproval: waiting.length,
           waitingTotal: waiting.reduce((sum, o) => sum + o.totalAmount, 0),
         },
       },
-      summary: `Stok cukup ${coverage.covered} dari ${coverage.target} porsi, ${coverage.items[0].name} habis duluan`,
+      summary: stockSummary(coverage),
     };
   },
 
@@ -347,7 +353,7 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
     const items = coverage.items.filter((item) => !ids.length || ids.includes(item.ingredientId));
     return {
       result: { ...coverage, items },
-      summary: `Cukup ${coverage.covered} dari ${coverage.target} porsi, dibatasi ${coverage.items[0].name}`,
+      summary: stockSummary(coverage),
     };
   },
 
@@ -445,9 +451,12 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
         target: plan.target,
         coveredBefore: plan.stallCoveredBefore,
         coveredAfter: plan.stallCoveredAfter,
-        nextToRunOut: plan.nextToRunOut,
+        countsDrafts: business.orders.some(
+          (o) => o.status === 'Menunggu Persetujuan' && !plan.replacedDrafts.orderIds.includes(o.id)
+        ),
         usualSupplier: plan.usualSupplier,
         replaces: plan.replacedDrafts.orderIds,
+        basis: planBasis(business),
       },
     };
   },

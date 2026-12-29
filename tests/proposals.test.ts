@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyProposal, type Proposal } from '../src/ai/proposals.js';
+import { applyProposal, isOutdated, type Proposal } from '../src/ai/proposals.js';
 import { runTool } from '../src/ai/tools.js';
 import { simulateDynamicBEP } from '../src/utils/calculations.js';
 import { draftOrder, stall } from './helpers.js';
@@ -86,4 +86,46 @@ test('a plan within a budget puts aside the drafts it replaces, and only those',
   assert.equal(orders.find((o) => o.id === sent.id)!.status, 'Terkirim ke Pemasok');
   const waiting = orders.filter((o) => o.status === 'Menunggu Persetujuan');
   assert.ok(waiting.reduce((sum, o) => sum + o.totalAmount, 0) <= 500_000);
+});
+
+test('a card tells whether its starting point includes drafts that are still waiting', () => {
+  const orders = [draftOrder('jawa-barat', 'jb-unggas-jaya', { 'dada-ayam': 14.5 })];
+  const countsDrafts = (args: Record<string, unknown>, business = stall('jawa-barat', { orders })) => {
+    const { proposal } = propose('propose_purchase_order', args, business);
+    return proposal.kind === 'orders' && proposal.countsDrafts;
+  };
+  assert.equal(countsDrafts({}), true);
+  assert.equal(countsDrafts({ budget: 500_000 }), false, 'the plan replaces them');
+  assert.equal(countsDrafts({}, stall()), false);
+});
+
+test('a card is out of date once the numbers behind it have changed', () => {
+  const start = stall();
+  const cards = [
+    ['propose_purchase_order', {}],
+    ['propose_stock_update', { changes: [{ ingredientId: 'dada-ayam', newStock: 3 }] }],
+    ['propose_menu_price', { changes: [{ menuId: 'jb-geprek-dadak', newPrice: 19_000 }] }],
+  ] as [string, Record<string, unknown>][];
+  const [orders, stock, price] = cards.map(([tool, args]) => propose(tool, args, start).proposal);
+  for (const card of [orders, stock, price]) assert.equal(isOutdated(card, start), false);
+
+  const lessChicken = stall('jawa-barat', { ingredient: { 'dada-ayam': { currentStock: 4 } } });
+  assert.deepEqual([orders, stock, price].map((c) => isOutdated(c, lessChicken)), [true, true, false]);
+
+  const lessChili = stall('jawa-barat', { ingredient: { 'cabai-rawit': { currentStock: 0.1 } } });
+  assert.deepEqual([orders, stock, price].map((c) => isOutdated(c, lessChili)), [true, false, false]);
+
+  const newDraft = stall('jawa-barat', { orders: [draftOrder('jawa-barat', 'jb-unggas-jaya', { 'dada-ayam': 2 })] });
+  assert.deepEqual([orders, stock, price].map((c) => isOutdated(c, newDraft)), [true, false, false]);
+
+  const newPrice = stall('jawa-barat', { menuPrices: { 'jb-geprek-dadak': 18_500 } });
+  assert.deepEqual([orders, stock, price].map((c) => isOutdated(c, newPrice)), [false, false, true]);
+});
+
+test('a card stays good after a trip over the network, and is spent once it is used', () => {
+  const { business, proposal } = propose('propose_purchase_order', {});
+  const received = JSON.parse(JSON.stringify(proposal)) as Proposal;
+  assert.equal(isOutdated(received, business), false);
+  const after = applyProposal(dataOf(business), received, business.province, now);
+  assert.equal(isOutdated(received, { ...business, orders: after.orders }), true);
 });

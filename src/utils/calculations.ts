@@ -64,6 +64,16 @@ export function withMenuPrices(
   };
 }
 
+/** Saved ingredients keep the owner's stock and prices, but recipe amounts always come with the app. */
+export function withCurrentRecipes(province: ProvinceConfig, saved: Ingredient[]): Ingredient[] {
+  return saved.map((ing) => ({
+    ...ing,
+    recipeUsagePerPortion:
+      province.ingredients.find((i) => i.id === ing.id)?.recipeUsagePerPortion ??
+      ing.recipeUsagePerPortion,
+  }));
+}
+
 export interface MenuBEPDetail {
   menu: MenuRecipe;
   hpp: number;

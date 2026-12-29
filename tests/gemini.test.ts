@@ -29,14 +29,14 @@ const lastStep = (request: { body: any }) => request.body.input.at(-1);
 test('runs the tool Gemini asks for and hands back the real result', async () => {
   const { events, requests, text } = await ask([
     { steps: [thought('tanda-1'), call('plan_purchase', { budget: 500_000 }, 'c1')] },
-    { steps: [says('Bisa cukup untuk 87 porsi.')] },
+    { steps: [says('Bisa cukup untuk 89 porsi.')] },
   ]);
   const result = lastStep(requests[1]);
   assert.equal(result.type, 'function_result');
   assert.equal(result.call_id, 'c1');
   assert.equal(result.name, 'plan_purchase');
   assert.equal(result.result.total, planPurchase(stall(), { budget: 500_000 }).total);
-  assert.equal(text, 'Bisa cukup untuk 87 porsi.');
+  assert.equal(text, 'Bisa cukup untuk 89 porsi.');
   assert.deepEqual(events.at(-1), { type: 'done', engine: 'gemini', unverified: [] });
   assert.ok(events.some((e) => e.type === 'step' && e.label === 'Mencari belanja termurah' && e.status === 'done'));
 });
@@ -84,10 +84,10 @@ test('a made-up amount never reaches the owner: Gemini has to write it again', a
   const { requests, text, events } = await ask([
     { steps: [says('Belanja habis Rp123.456.')] },
     { steps: [call('plan_purchase', { budget: 500_000 })] },
-    { steps: [says('Belanja habis Rp490.300.')] },
+    { steps: [says('Belanja habis Rp497.500.')] },
   ]);
   assert.match(JSON.stringify(lastStep(requests[1])), /Rp123\.456/);
-  assert.equal(text, 'Belanja habis Rp490.300.');
+  assert.equal(text, 'Belanja habis Rp497.500.');
   assert.deepEqual(events.at(-1), { type: 'done', engine: 'gemini', unverified: [] });
 });
 

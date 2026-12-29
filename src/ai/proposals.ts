@@ -1,5 +1,7 @@
 import type { Ingredient, ProvinceConfig, PurchaseOrder } from '../types/stockpilot.js';
 import { simulateDynamicBEP } from '../utils/calculations.js';
+import type { Business } from './business.js';
+import { waitingDraftQty } from './coverage.js';
 import type { PlanOrder, PurchasePlan } from './purchasePlan.js';
 
 /** Changes the AI may suggest. Nothing happens until the owner taps the button on the card. */
@@ -14,11 +16,13 @@ export interface OrdersProposal {
   target: number;
   coveredBefore: number;
   coveredAfter: number;
-  /** What runs out first once this has been delivered. */
-  nextToRunOut: string;
+  /** Whether `coveredBefore` includes goods in drafts that are still waiting. */
+  countsDrafts: boolean;
   usualSupplier: PurchasePlan['usualSupplier'];
   /** Ids of waiting drafts that these orders take the place of. */
   replaces: string[];
+  /** The numbers this was worked out from, see `planBasis`. */
+  basis: string;
 }
 
 export interface StockProposal {
@@ -39,6 +43,36 @@ export interface MenuPriceProposal {
     profitFrom: number;
     profitTo: number;
   }[];
+}
+
+/** Stock, waiting drafts and supplier prices: when one changes, a shopping plan no longer fits. */
+export function planBasis({ province, ingredients, orders }: Business): string {
+  const drafts = waitingDraftQty(orders);
+  return ingredients
+    .map((ing) =>
+      [
+        ing.currentStock,
+        (drafts[ing.id] ?? 0).toFixed(2),
+        ...province.suppliers.map((supplier) => ing.supplierQuotes[supplier.id]),
+      ].join(' ')
+    )
+    .join('|');
+}
+
+/** Whether the numbers on a card have changed since it was made. */
+export function isOutdated(proposal: Proposal, business: Business): boolean {
+  switch (proposal.kind) {
+    case 'orders':
+      return proposal.basis !== planBasis(business);
+    case 'stock':
+      return proposal.changes.some(
+        (c) => business.ingredients.find((i) => i.id === c.ingredientId)?.currentStock !== c.from
+      );
+    case 'menu_price':
+      return proposal.changes.some(
+        (c) => business.province.menus.find((m) => m.id === c.menuId)?.sellingPrice !== c.from
+      );
+  }
 }
 
 let made = 0;

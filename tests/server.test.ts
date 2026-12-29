@@ -50,7 +50,7 @@ const eventsOf = async (res: Response) =>
 test('streams the steps and the answer, one JSON object per line', async () => {
   const { request } = await withGemini([
     { steps: [call('plan_purchase', { budget: 500_000 })] },
-    { steps: [says('Cukup 87 porsi.')] },
+    { steps: [says('Cukup 89 porsi.')] },
   ]);
   const res = await request('/api/ai/chat', question('modal 500rb'));
   assert.equal(res.status, 200);

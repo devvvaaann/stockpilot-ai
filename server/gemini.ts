@@ -9,7 +9,8 @@ type Step = Interactions.Step;
 
 /** Most times Gemini is asked for one answer: tool calls, a correction and the answer itself. */
 export const MAX_ROUNDS = 7;
-const TIME_LIMIT_MS = 60_000;
+/** Shorter than the 60 seconds Vercel allows, so the app still hears that it failed. */
+const TIME_LIMIT_MS = 50_000;
 
 export function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;

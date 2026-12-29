@@ -183,9 +183,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     BEP: <strong className="font-mono-num">{po.bepBefore}</strong> →{' '}
                     <strong className="font-mono-num">{po.bepAfter}</strong> porsi
                   </span>
-                  <span className="font-mono-num font-semibold text-emerald-400">
-                    Hemat {formatRupiah(po.savingsAmount)}
-                  </span>
+                  {po.savingsAmount > 0 && (
+                    <span className="font-mono-num font-semibold text-emerald-400">
+                      Hemat {formatRupiah(po.savingsAmount)}
+                    </span>
+                  )}
                 </div>
 
                 {/* Action Buttons */}

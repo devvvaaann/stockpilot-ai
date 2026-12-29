@@ -1,5 +1,9 @@
 import type { Proposal } from './proposals.js';
 
+/** How much of a conversation goes along with a question. */
+export const MAX_TURNS = 12;
+export const MAX_TEXT = 2_000;
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;

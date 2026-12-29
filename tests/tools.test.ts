@@ -62,9 +62,9 @@ test('the overview tells whether tomorrow\'s stock reaches break-even', () => {
   const { result } = runTool(stall(), 'get_business_overview', {});
   assert.equal((result as any).stock.portionsCovered, 32);
   assert.equal((result as any).stock.portionsNeeded, 110);
-  assert.equal((result as any).stock.runsOutFirst, 'Dada Ayam Fillet');
+  assert.deepEqual((result as any).stock.stops.map((s: any) => s.name), ['Dada Ayam Fillet']);
+  assert.equal((result as any).stock.dayProfit, -215_748);
   assert.equal((result as any).profit.breakEvenPortions, 88);
-  assert.equal((result as any).stock.enoughForBreakEven, false);
 });
 
 test('plan_purchase only calculates, propose_purchase_order makes a card to approve', () => {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadBusiness, sanitizeState } from '../src/ai/business.js';
 import { PROVINCE_CONFIGS } from '../src/data/provinces.js';
-import { draftOrder } from './helpers.js';
+import { withCurrentRecipes } from '../src/utils/calculations.js';
+import { draftOrder, stall } from './helpers.js';
 
 const raw = () => ({
   provinceId: 'jawa-barat',
@@ -73,4 +74,11 @@ test('the owner\'s own menu prices replace the starting ones', () => {
   const business = loadBusiness(sanitizeState(raw())!);
   assert.equal(business.province.menus[0].sellingPrice, 19_000);
   assert.equal(PROVINCE_CONFIGS['jawa-barat'].menus[0].sellingPrice, 18_000);
+});
+
+test('data saved by an older version gets the corrected recipes, and keeps stock and prices', () => {
+  const { province, ingredients } = stall();
+  const eggs = ingredients.find((i) => i.id === 'telur-ayam')!;
+  const saved = [{ ...eggs, recipeUsagePerPortion: 0.04, currentStock: 1.2, marketPrice: 31_000 }];
+  assert.deepEqual(withCurrentRecipes(province, saved), [{ ...eggs, currentStock: 1.2, marketPrice: 31_000 }]);
 });
