@@ -104,6 +104,16 @@ test('no order card is made when there is nothing to buy', () => {
   assert.match(JSON.stringify(result), /tidak ada/i);
 });
 
+test('goods that are only in waiting drafts are not called stock', () => {
+  const need = planPurchase(stall()).orders;
+  const drafts = need.map((o) =>
+    draftOrder('jawa-barat', o.supplierId, Object.fromEntries(o.lines.map((l) => [l.ingredientId, l.qty])))
+  );
+  const { result, proposal } = runTool(stall('jawa-barat', { orders: drafts }), 'propose_purchase_order', {});
+  assert.equal(proposal, undefined);
+  assert.match((result as any).note, /draf yang menunggu persetujuan/);
+});
+
 test('a stock correction shows the old and the new amount', () => {
   const { proposal } = runTool(stall(), 'propose_stock_update', {
     changes: [{ ingredientId: 'dada-ayam', newStock: 3 }],

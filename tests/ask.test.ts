@@ -34,7 +34,7 @@ function server(pieces: (string | Uint8Array)[], init: ResponseInit = {}) {
 }
 async function collect(fetcher: typeof fetch, turns = question, s = state(), signal = new AbortController().signal) {
   const events: AskEvent[] = [];
-  for await (const event of ask(s, turns, signal, { fetcher, patienceMs: 60 })) events.push(event);
+  for await (const event of ask(s, turns, signal, { fetcher, patienceMs: 60, answerMs: 60 })) events.push(event);
   return events;
 }
 const line = (event: object) => `${JSON.stringify(event)}\n`;
@@ -72,6 +72,21 @@ test('an answer that breaks off halfway starts again', async () => {
   const { fetcher } = server([line({ type: 'step', id: 'a', label: 'x', status: 'done' }), line(text)]);
   const events = await collect(fetcher);
   assert.deepEqual(events.slice(0, 3).map((e) => e.type), ['step', 'text', 'restart']);
+  assert.deepEqual(events.at(-1), { type: 'done', engine: 'local', unverified: [] });
+});
+
+test('an answer that hangs because the connection was lost is given by the app', async () => {
+  const fetcher = (async (_u: unknown, o?: RequestInit) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(line({ type: 'step', id: 'a', label: 'x', status: 'done' })));
+          o!.signal!.addEventListener('abort', () => controller.error(new Error('aborted')));
+        },
+      })
+    )) as typeof fetch;
+  const events = await collect(fetcher);
+  assert.deepEqual(events.slice(0, 2).map((e) => e.type), ['step', 'restart']);
   assert.deepEqual(events.at(-1), { type: 'done', engine: 'local', unverified: [] });
 });
 

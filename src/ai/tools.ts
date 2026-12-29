@@ -192,7 +192,7 @@ export function toolDefinitions(business: Business): ToolDefinition[] {
       name: 'plan_purchase',
       label: 'Mencari belanja termurah',
       description:
-        'Menghitung belanja paling murah yang mungkin: jumlah tiap bahan, dibagi ke pemasok mana, ongkir, dan selisih dengan pemasok langganan. Dengan modal terbatas, hasilnya porsi terbanyak yang bisa dicapai, dan "breakEven" memberi belanja minimal supaya hari itu balik modal. "dayProfitBefore" dan "dayProfitAfter" adalah laba hari itu tanpa dan dengan belanja ini. Hanya menghitung, tidak membuat pesanan.',
+        'Menghitung belanja paling murah yang mungkin: jumlah tiap bahan, dibagi ke pemasok mana, ongkir, dan selisih dengan pemasok langganan. Dengan modal terbatas, hasilnya porsi terbanyak selama semua menu tetap dijual, dan "breakEven" memberi belanja minimal supaya hari itu balik modal. "dayProfitBefore" dan "dayProfitAfter" adalah laba hari itu tanpa dan dengan belanja ini. Hanya menghitung, tidak membuat pesanan.',
       parameters: purchase,
     },
     {
@@ -434,10 +434,13 @@ const RUNNERS: Record<string, (business: Business, args: Args) => ToolOutcome> =
   propose_purchase_order(business, args) {
     const plan = planPurchase(business, planOptions(business, args));
     if (!plan.orders.length) {
+      const enough = plan.inDrafts.length
+        ? 'Tidak ada yang perlu dibeli lagi, asal pemilik menyetujui draf yang menunggu persetujuan.'
+        : 'Tidak ada yang perlu dibeli, stok sudah cukup.';
       const note =
         plan.coveredBefore < plan.target
           ? `Modal belum cukup untuk menambah satu porsi pun. Minimal ${formatRupiah(plan.smallestUsefulBudget)}.`
-          : 'Tidak ada yang perlu dibeli, stok sudah cukup.';
+          : enough;
       return { result: { note, plan }, summary: note };
     }
     return {

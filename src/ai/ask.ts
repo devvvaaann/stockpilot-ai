@@ -41,13 +41,14 @@ async function* fromServer(
   turns: ChatTurn[],
   signal: AbortSignal,
   fetcher: typeof fetch,
-  patienceMs: number
+  patienceMs: number,
+  answerMs: number
 ): AsyncGenerator<ChatEvent> {
   // Not AbortSignal.any: iPhones from before iOS 17.4 do not have it.
   const request = new AbortController();
   const cancel = () => request.abort();
   signal.addEventListener('abort', cancel);
-  const patience = setTimeout(cancel, patienceMs);
+  let limit = setTimeout(cancel, patienceMs);
   try {
     const res = await fetcher('/api/ai/chat', {
       method: 'POST',
@@ -58,8 +59,10 @@ async function* fromServer(
       }),
       signal: request.signal,
     });
-    clearTimeout(patience);
+    clearTimeout(limit);
     if (!res.ok || !res.body) return;
+    // The server itself stops after 50 seconds, so by then the connection must be lost.
+    limit = setTimeout(cancel, answerMs);
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -77,7 +80,7 @@ async function* fromServer(
       if (done) return;
     }
   } finally {
-    clearTimeout(patience);
+    clearTimeout(limit);
     signal.removeEventListener('abort', cancel);
     cancel();
   }
@@ -91,11 +94,15 @@ export async function* ask(
   state: AiState,
   turns: ChatTurn[],
   signal: AbortSignal,
-  { fetcher = fetch, patienceMs = 8_000 }: { fetcher?: typeof fetch; patienceMs?: number } = {}
+  {
+    fetcher = fetch,
+    patienceMs = 8_000,
+    answerMs = 60_000,
+  }: { fetcher?: typeof fetch; patienceMs?: number; answerMs?: number } = {}
 ): AsyncGenerator<AskEvent> {
   let begun = false;
   try {
-    for await (const event of fromServer(state, turns, signal, fetcher, patienceMs)) {
+    for await (const event of fromServer(state, turns, signal, fetcher, patienceMs, answerMs)) {
       begun = true;
       yield event;
       if (event.type === 'done') return;
