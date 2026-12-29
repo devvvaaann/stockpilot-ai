@@ -1,0 +1,22 @@
+{
+  "name": "StockPilot AI",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:26",
+  "waitFor": "onCreateCommand",
+  "updateContentCommand": "npm ci",
+  "postAttachCommand": {
+    "server": "npm run dev"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "StockPilot AI",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Lets Gemini answer in the Tanya tab. Without it the app answers with its own rules.",
+      "documentationUrl": "https://aistudio.google.com/apikey"
+    }
+  }
+}
