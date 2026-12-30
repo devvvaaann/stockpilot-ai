@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Business } from '../src/ai/business.js';
-import { planPurchase, type PurchasePlan } from '../src/ai/purchasePlan.js';
+import { budgetCurve, planPurchase, type PurchasePlan } from '../src/ai/purchasePlan.js';
 import { calculateProcurementQty } from '../src/utils/calculations.js';
 import { draftOrder, PROVINCES, stall } from './helpers.js';
 
@@ -261,3 +261,48 @@ test('leaves break-even out when the stock is there already, it is out of reach,
   const loss = stall('jawa-barat', { ingredient: { 'dada-ayam': { marketPrice: 500_000 } } });
   assert.equal(planPurchase(loss).breakEven, null);
 });
+
+/* ---- What every amount of money brings ---- */
+
+const emptied = (business: Business, share: number): Business => ({
+  ...business,
+  ingredients: business.ingredients.map((i) => ({ ...i, currentStock: Number((i.currentStock * share).toFixed(1)) })),
+});
+
+test('the budget curve runs from no shopping to everything with spare stock', () => {
+  const curve = budgetCurve(stall());
+  assert.deepEqual(curve.points[0], { budget: 0, portions: 32, dayProfit: -215_748 });
+  assert.deepEqual(curve.points.at(-1), { budget: 1_319_080, portions: 110, dayProfit: 87_115 });
+  assert.equal(curve.breakEven, 485_900);
+  assert.equal(curve.everything, 726_650);
+  assert.equal(curve.withSpare, 1_319_080);
+});
+
+for (const id of PROVINCES) {
+  for (const [state, business] of [
+    ['the starting stock', stall(id)],
+    ['nearly nothing left', emptied(stall(id), 0.1)],
+    ['no eggs', stall(id, { ingredient: { 'telur-ayam': { currentStock: 0 } } })],
+    ['a waiting draft', stall(id, { orders: [draftOrder(id, stall(id).province.suppliers[0].id, { 'dada-ayam': 6 })] })],
+    ['a busy day', { ...stall(id), ingredients: stall(id).ingredients.map((i) => ({ ...i, tomorrowPredictedPortions: 200 })) }],
+  ] as [string, Business][]) {
+    test(`every point of the budget curve is what the plan for that money really brings: ${id}, ${state}`, () => {
+      const { points, breakEven, everything } = budgetCurve(business);
+      points.forEach((point, i) => {
+        const before = points[i - 1];
+        if (!before) return;
+        assert.ok(point.budget > before.budget);
+        // A few more eggs can draw chicken to the dish that needs both, which costs one portion at most.
+        assert.ok(point.portions >= before.portions - 1 && point.dayProfit > before.dayProfit - 2_000);
+        if (i % 9 !== 1 && i !== points.length - 1) return;
+        const plan = planPurchase(business, { budget: point.budget });
+        assert.deepEqual([plan.stallCoveredAfter, plan.dayProfitAfter], [point.portions, point.dayProfit], `Rp${point.budget}`);
+        const short = planPurchase(business, { budget: point.budget - 1 });
+        assert.deepEqual([short.stallCoveredAfter, short.dayProfitAfter], [before.portions, before.dayProfit], `Rp${point.budget - 1}`);
+      });
+      assert.equal(everything, planPurchase(business, { budget: 1e9 }).needTotal);
+      assert.equal(breakEven, points[0].dayProfit < 0 ? (points.find((p) => p.dayProfit >= 0)?.budget ?? null) : null);
+      assert.equal(planPurchase(business, { budget: 1e9 }).breakEven?.total ?? null, breakEven, 'the plan says the same');
+    });
+  }
+}

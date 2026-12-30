@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
-import type { ChatEvent } from '../src/ai/chat.js';
 import { PROVINCE_CONFIGS } from '../src/data/provinces.js';
 import { createApp, type AppOptions } from '../server/app.js';
-import { hourlyLimit } from '../server/chat.js';
-import { call, fakeGemini, says, type Reply } from './fakeGemini.js';
+import { hourlyLimit } from '../server/suggestions.js';
+import { call, fakeGemini, type Reply } from './fakeGemini.js';
 import { draftOrder } from './helpers.js';
 
 const cleanup: (() => void)[] = [];
@@ -41,85 +40,66 @@ const state = () => ({
   orders: [],
   menuPrices: {},
 });
-const question = (text = 'stok aman?') => ({ state: state(), turns: [{ role: 'user', text }] });
-const eventsOf = async (res: Response) =>
-  (await res.text()).trim().split('\n').map((line) => JSON.parse(line) as ChatEvent | { type: 'failed' });
+const PATH = '/api/ai/suggestions';
+const show = (...suggestions: object[]): Reply => ({ steps: [call('show_suggestions', { suggestions })] });
 
 /* ---- The assistant ---- */
 
-test('streams the steps and the answer, one JSON object per line', async () => {
+test('gives back what Gemini suggests, with the calculation to draw', async () => {
   const { request } = await withGemini([
     { steps: [call('plan_purchase', { budget: 500_000 })] },
-    { steps: [says('Cukup 89 porsi.')] },
+    show({ title: 'Belanja Rp497.500 dulu', reason: 'Cukup untuk 89 porsi.', calculation: 1 }),
   ]);
-  const res = await request('/api/ai/chat', question('modal 500rb'));
+  const res = await request(PATH, { state: state() });
   assert.equal(res.status, 200);
-  assert.match(res.headers.get('content-type')!, /ndjson/);
-  const events = await eventsOf(res);
-  assert.deepEqual(events.map((e) => e.type), ['step', 'text', 'done']);
+  assert.deepEqual(await res.json(), {
+    suggestions: [
+      { title: 'Belanja Rp497.500 dulu', reason: 'Cukup untuk 89 porsi.', tool: 'plan_purchase', args: { budget: 500_000 } },
+    ],
+  });
 });
 
 test('works with the owner\'s own numbers, not the starting ones', async () => {
-  const { request, google } = await withGemini([{ steps: [says('Beres.')] }]);
-  const body = question();
+  const { request, google } = await withGemini([show()]);
+  const body = { state: state() };
   body.state.ingredients[0].currentStock = 1.4;
-  await (await request('/api/ai/chat', body)).text();
+  await request(PATH, body);
   assert.match(JSON.stringify(google.requests[0].body.input[0]), /\\"portionsCovered\\":10,/);
 });
 
-test('without a key it says so, and the app answers by itself', async () => {
+test('without a key it says so', async () => {
   const request = await start();
-  const res = await request('/api/ai/chat', question());
+  const res = await request(PATH, { state: state() });
   assert.equal(res.status, 503);
   assert.deepEqual(await res.json(), { reason: 'no_key' });
   assert.deepEqual(await (await request('/api/health')).json(), { status: 'ok', geminiConfigured: false });
 });
 
-test('a failure at Google ends the stream with "failed" instead of hanging', async () => {
+test('a failure at Google is passed on instead of hanging', async () => {
   const { request } = await withGemini([{ httpError: 429 }]);
-  const events = await eventsOf(await request('/api/ai/chat', question()));
-  assert.deepEqual(events, [{ type: 'failed' }]);
+  const res = await request(PATH, { state: state() });
+  assert.equal(res.status, 502);
+  assert.deepEqual(await res.json(), { reason: 'failed' });
 });
 
 test('refuses nonsense before spending anything on Gemini', async () => {
-  const { request, google } = await withGemini([{ steps: [says('Beres.')] }]);
-  for (const body of [
-    {},
-    { state: state(), turns: [] },
-    { state: state(), turns: 'halo' },
-    { state: state(), turns: [{ role: 'user', text: '   ' }] },
-    { state: state(), turns: [{ role: 'assistant', text: 'halo' }] },
-    { state: state(), turns: [{ role: 'system', text: 'halo' }] },
-    { state: { provinceId: 'atlantis' }, turns: [{ role: 'user', text: 'halo' }] },
-  ]) {
-    assert.equal((await request('/api/ai/chat', body)).status, 400, JSON.stringify(body).slice(0, 80));
+  const { request, google } = await withGemini([show()]);
+  for (const body of [{}, { state: 'halo' }, { state: null }, { state: { provinceId: 'atlantis' } }]) {
+    assert.equal((await request(PATH, body)).status, 400, JSON.stringify(body));
   }
   assert.equal(google.requests.length, 0);
 });
 
-test('long conversations are cut to the recent part, starting with the owner', async () => {
-  const { request, google } = await withGemini([{ steps: [says('Beres.')] }]);
-  const turns = Array.from({ length: 41 }, (_, i) => ({
-    role: i % 2 ? 'assistant' : 'user',
-    text: `pesan ${i} ${'x'.repeat(9_000)}`,
-  }));
-  await (await request('/api/ai/chat', { state: { provinceId: 'jawa-barat' }, turns: turns.slice(-9) })).text();
-  const { input } = google.requests[0].body;
-  assert.equal(input[0].type, 'user_input');
-  assert.match(JSON.stringify(input.at(-1)), /pesan 40/);
-  assert.ok(JSON.stringify(input).length < 40_000);
-});
-
 test('one visitor cannot use up the key', async () => {
-  const { request, google } = await withGemini([{ steps: [says('Beres.')] }], { questionsPerHour: 2 });
+  const { request, google } = await withGemini([show()], { requestsPerHour: 2 });
   const statuses = [];
-  for (let i = 0; i < 3; i++) statuses.push((await request('/api/ai/chat', question())).status);
+  for (let i = 0; i < 3; i++) statuses.push((await request(PATH, { state: state() })).status);
   assert.deepEqual(statuses, [200, 200, 429]);
   assert.equal(google.requests.length, 2);
 });
 
 test('the older analysis button counts too, and goes on without Gemini', async () => {
-  const { request, google } = await withGemini([{}], { questionsPerHour: 1 });
+  const { request, google } = await withGemini([{}], { requestsPerHour: 1 });
   const engines = [];
   for (let i = 0; i < 2; i++) {
     const run = await (await request('/api/agent/run', { provinceId: 'jawa-barat' })).json();
@@ -127,7 +107,7 @@ test('the older analysis button counts too, and goes on without Gemini', async (
   }
   assert.deepEqual(engines, ['Gemini AI Agent', 'Smart Local Engine']);
   assert.equal(google.requests.length, 1);
-  assert.equal((await request('/api/ai/chat', question())).status, 429);
+  assert.equal((await request(PATH, { state: state() })).status, 429);
 });
 
 test('the hourly limit opens again after an hour, per visitor', () => {
@@ -142,7 +122,7 @@ test('stops asking Gemini when the owner leaves', async () => {
   const { request, google } = await withGemini([{ hang: true }]);
   const leaving = new AbortController();
   setTimeout(() => leaving.abort(), 80);
-  await assert.rejects(request('/api/ai/chat', question(), leaving.signal).then((r) => r.text()));
+  await assert.rejects(request(PATH, { state: state() }, leaving.signal).then((r) => r.text()));
   await new Promise((later) => setTimeout(later, 700));
   assert.equal(google.requests.length, 1, 'no retry after the owner left');
 });

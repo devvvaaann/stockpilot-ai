@@ -23,6 +23,18 @@ test('keeps the stock, prices, orders and menu prices the owner has now', () => 
   assert.equal(state.menuPrices['jb-geprek-dadak'], 19_000);
 });
 
+test('the portions the owner expects tomorrow come along, when they make sense', () => {
+  const expecting = (portions: unknown) => {
+    const input = raw() as any;
+    for (const ing of input.ingredients) ing.tomorrowPredictedPortions = portions;
+    return sanitizeState(input)!.ingredients.map((i) => i.tomorrowPredictedPortions);
+  };
+  assert.deepEqual(new Set(expecting(150)), new Set([150]));
+  for (const nonsense of [0, -5, 1e9, 12.5, 'banyak', null]) {
+    assert.deepEqual(new Set(expecting(nonsense)), new Set([110]), String(nonsense));
+  }
+});
+
 test('refuses a province the app does not know', () => {
   assert.equal(sanitizeState({ ...raw(), provinceId: 'atlantis' }), null);
   assert.equal(sanitizeState({ ...raw(), provinceId: '__proto__' }), null);

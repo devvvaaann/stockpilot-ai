@@ -2,14 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ClipboardList,
   Home,
+  Lightbulb,
   MapPin,
-  MessageCircleQuestionMark,
   PackageCheck,
   Sparkles,
 } from 'lucide-react';
-import type { Business } from './ai/business';
+import type { AiState, Business } from './ai/business';
 import { applyProposal, type Proposal } from './ai/proposals';
-import { useAssistant } from './ai/useAssistant';
 import { PROVINCE_CONFIGS } from './data/provinces';
 import {
   AgentScenario,
@@ -29,11 +28,11 @@ import {
   withCurrentRecipes,
   withMenuPrices,
 } from './utils/calculations';
-import { AssistantTab } from './components/AssistantTab';
 import { HomeTab } from './components/HomeTab';
 import { InventoryTab } from './components/InventoryTab';
 import { OrdersTab } from './components/OrdersTab';
 import { SimulationTab } from './components/SimulationTab';
+import { SuggestionsTab } from './components/SuggestionsTab';
 import { LocationSheet } from './components/LocationSheet';
 import { ProactiveAlertModal } from './components/ProactiveAlertModal';
 
@@ -155,9 +154,6 @@ export default function App() {
     initialState.menuPrices ?? {}
   );
 
-  const assistant = useAssistant();
-  const [usedCardIds, setUsedCardIds] = useState<string[]>([]);
-
   const [activeTab, setActiveTab] = useState<NavTab>('beranda');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('Semua');
@@ -227,6 +223,11 @@ export default function App() {
     [activeProvince, activeIngredients, provinceOrders]
   );
 
+  const aiState = useMemo<AiState>(
+    () => ({ provinceId, ingredients: activeIngredients, orders: provinceOrders, menuPrices }),
+    [provinceId, activeIngredients, provinceOrders, menuPrices]
+  );
+
   const pendingPOs = useMemo(
     () => provinceOrders.filter((o) => o.status === 'Menunggu Persetujuan'),
     [provinceOrders]
@@ -240,7 +241,6 @@ export default function App() {
   const handleSelectProvince = (newProvinceId: ProvinceId, note?: string) => {
     setProvinceId(newProvinceId);
     if (note) setDetectedLocationNote(note);
-    if (newProvinceId !== provinceId) assistant.reset();
 
     // Ensure the province has at least one pending demo PO if none exists yet
     setOrders((prev) => {
@@ -439,7 +439,6 @@ export default function App() {
         )
       )
     );
-    assistant.reset();
     setLastToolTraces([]);
     setLastEngineSource(null);
     showToast(`Data ${activeProvince.name} dikembalikan ke kondisi awal`);
@@ -511,12 +510,6 @@ export default function App() {
     showToast('Draf PO diabaikan');
   };
 
-  const handleAskAssistant = (question: string) =>
-    assistant.send(
-      { provinceId, ingredients: activeIngredients, orders, menuPrices },
-      question
-    );
-
   const handleAcceptProposal = (proposal: Proposal) => {
     const next = applyProposal(
       { ingredients: activeIngredients, orders, menuPrices },
@@ -530,7 +523,21 @@ export default function App() {
     }));
     setOrders(next.orders);
     setMenuPrices(next.menuPrices);
-    setUsedCardIds((prev) => [...prev, proposal.id]);
+    showToast(
+      proposal.kind === 'orders'
+        ? `${proposal.orders.length} draf masuk ke Pesanan`
+        : 'Harga di menu sudah diubah'
+    );
+  };
+
+  const handleSetPortions = (portions: number) => {
+    setIngredientsByProvince((prev) => ({
+      ...prev,
+      [provinceId]: prev[provinceId].map((ing) => ({
+        ...ing,
+        tomorrowPredictedPortions: portions,
+      })),
+    }));
   };
 
   const handleOpenAlertForPO = (po: PurchaseOrder) => {
@@ -595,11 +602,7 @@ export default function App() {
         </header>
 
         {/* Scrollable Main Content */}
-        <main
-          className={`flex-1 px-4 pt-4 ${
-            activeTab === 'tanya' ? 'flex flex-col pb-[64px]' : 'pb-24'
-          }`}
-        >
+        <main className="flex-1 px-4 pt-4 pb-24">
           {activeTab === 'beranda' && (
             <HomeTab
               province={activeProvince}
@@ -626,15 +629,13 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'tanya' && (
-            <AssistantTab
+          {activeTab === 'saran' && (
+            <SuggestionsTab
+              key={provinceId}
+              state={aiState}
               business={business}
-              exchanges={assistant.exchanges}
-              usedCardIds={usedCardIds}
-              onAsk={handleAskAssistant}
-              onStop={assistant.stop}
-              onReset={assistant.reset}
               onAccept={handleAcceptProposal}
+              onPortionsChange={handleSetPortions}
               onOpenOrders={() => setActiveTab('pesanan')}
             />
           )}
@@ -668,9 +669,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className={`fixed ${
-              activeTab === 'tanya' ? 'bottom-[152px]' : 'bottom-20'
-            } left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[420px] rounded-xl border border-lime/40 bg-coal/95 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-white shadow-xl text-center`}
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[420px] rounded-xl border border-lime/40 bg-coal/95 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-white shadow-xl text-center"
           >
             {toastMessage}
           </div>
@@ -686,7 +685,7 @@ export default function App() {
               [
                 { id: 'beranda', label: 'Beranda', icon: Home },
                 { id: 'stok', label: 'Stok & Resep', icon: PackageCheck },
-                { id: 'tanya', label: 'Tanya', icon: MessageCircleQuestionMark },
+                { id: 'saran', label: 'Saran', icon: Lightbulb },
                 {
                   id: 'pesanan',
                   label: 'Pesanan (PO)',

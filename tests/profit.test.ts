@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adviseMenuPrices, profitOf, simulateProfit } from '../src/ai/profit.js';
+import { adviseMenuPrices, priceLimits, profitOf, simulateProfit, tryMenuPrices } from '../src/ai/profit.js';
 import { simulateDynamicBEP } from '../src/utils/calculations.js';
 import { PROVINCES, stall } from './helpers.js';
 
@@ -119,4 +119,69 @@ test('no price rise is suggested when ingredients got cheaper', () => {
     assert.equal(advice.suggestedPrice, advice.currentPrice);
     assert.equal(advice.portionsForSameProfit <= advice.dailyPortions, true);
   }
+});
+
+/* ---- The graphs ---- */
+
+test('price limits: how far each ingredient may go up by itself, the tightest first', () => {
+  const limits = priceLimits(stall());
+  assert.deepEqual(
+    limits.map((l) => [l.ingredientId, l.price, l.maxPrice]),
+    [
+      ['dada-ayam', 49_500, 55_300],
+      ['beras-pandan', 15_800, 21_100],
+      ['cabai-rawit', 66_000, 88_400],
+      ['minyak-goreng', 17_900, 32_900],
+      ['bawang-putih', 42_500, 92_100],
+      ['telur-ayam', 28_800, 77_100],
+    ]
+  );
+  assert.equal(limits[0].risePct, 11.7);
+});
+
+test('at a price limit the day still makes no loss, and a bit above it does', () => {
+  for (const id of PROVINCES) {
+    for (const portions of [undefined, 200]) {
+      for (const { ingredientId, maxPrice } of priceLimits(stall(id), portions)) {
+        const dayAt = (newPrice: number) =>
+          simulateProfit(stall(id), { ingredientPrices: [{ ingredientId, newPrice }], portions }).after.dailyProfit;
+        assert.ok(dayAt(maxPrice) >= 0, `${id} ${ingredientId}`);
+        assert.ok(dayAt(maxPrice + 300) < 0, `${id} ${ingredientId}`);
+      }
+    }
+  }
+});
+
+test('there are no price limits on a day that makes no profit anyway', () => {
+  assert.deepEqual(priceLimits(stall(), 60), []);
+});
+
+test('trying another selling price shows the day before and after, and how many buyers it may cost', () => {
+  const trial = tryMenuPrices(stall(), { 'jb-geprek-dadak': 18_500 });
+  assert.equal(trial.profitNow, 87_115);
+  assert.equal(trial.profitThen, 87_115 + 65 * 500);
+  const [dish, other] = trial.dishes;
+  assert.deepEqual(
+    [dish.price, dish.newPrice, dish.cost, dish.portions],
+    [18_000, 18_500, 14_873, 65]
+  );
+  // 57 x 3.627 is more than 65 x 3.127, and 56 x 3.627 is not.
+  assert.equal(dish.enoughPortions, 57);
+  assert.ok(57 * 3_627 >= 65 * 3_127 && 56 * 3_627 < 65 * 3_127);
+  assert.equal(other.newPrice, other.price);
+  assert.equal(other.enoughPortions, other.portions);
+});
+
+test('a lower selling price needs more buyers, and below the cost no number of buyers is enough', () => {
+  const [cheaper] = tryMenuPrices(stall(), { 'jb-geprek-dadak': 17_000 }).dishes;
+  assert.ok(cheaper.enoughPortions! > 65);
+  const [atALoss] = tryMenuPrices(stall(), { 'jb-geprek-dadak': 14_000 }).dishes;
+  assert.equal(atALoss.enoughPortions, null);
+});
+
+test('trying a price on a busier day counts the portions of that day', () => {
+  const trial = tryMenuPrices(stall(), { 'jb-geprek-dadak': 18_500 }, 220);
+  assert.equal(trial.dishes[0].portions, 130);
+  assert.equal(trial.profitThen - trial.profitNow, 130 * 500);
+  assert.equal(trial.profitNow, profitOf(stall(), { portions: 220 }).dailyProfit);
 });

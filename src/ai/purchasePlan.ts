@@ -142,7 +142,8 @@ function largest(low: number, high: number, passes: (n: number) => boolean): num
   return low;
 }
 
-export function planPurchase(business: Business, options: PlanOptions = {}): PurchasePlan {
+/** What the shopping costs at every level, whatever the budget turns out to be. */
+function shoppingFor(business: Business, options: PlanOptions) {
   const { province, ingredients } = business;
   const { budget, portions, items, includeSafetyStock = true } = options;
   const wanted = items?.map((item) => item.ingredientId) ?? options.ingredientIds;
@@ -194,7 +195,97 @@ export function planPurchase(business: Business, options: PlanOptions = {}): Pur
     cheapestSplit(quantitiesFor(level, safetyShare), suppliers, maxSuppliers).total;
 
   const needTotal = costOf(target, 0);
-  const fullTotal = includeSafetyStock ? costOf(target, 1) : needTotal;
+  return {
+    wanted,
+    chosen,
+    replaced,
+    stall: { ...business, orders },
+    drafts,
+    onHand,
+    allowed,
+    suppliers,
+    maxSuppliers,
+    target,
+    coveredBefore,
+    quantitiesFor,
+    costOf,
+    needTotal,
+    fullTotal: includeSafetyStock ? costOf(target, 1) : needTotal,
+  };
+}
+
+/** The day when these goods are added to the stock and the drafts that count. */
+const dayWith = (stall: Business, target: number, quantities: Quantities) =>
+  portionCoverage(stall, {
+    portions: target,
+    withDrafts: true,
+    extraStock: Object.fromEntries([...quantities].map(([ing, qty]) => [ing.id, qty])),
+  });
+
+export interface BudgetPoint {
+  budget: number;
+  /** What the stall can sell with this shopping, and what the day then earns. */
+  portions: number;
+  dayProfit: number;
+}
+
+export interface BudgetCurve {
+  /** No shopping first, then every amount that brings one more portion, up to spare stock for all goods. */
+  points: BudgetPoint[];
+  /** Least money that keeps the day from making a loss. Null when it makes none, or cannot be helped. */
+  breakEven: number | null;
+  /** What it costs to cover every portion, without and with spare stock. */
+  everything: number;
+  withSpare: number;
+}
+
+/** What every amount of shopping money brings tomorrow. Waiting drafts are replaced, as with any budget. */
+export function budgetCurve(business: Business): BudgetCurve {
+  const { stall, target, coveredBefore, quantitiesFor, costOf, needTotal, fullTotal } = shoppingFor(
+    business,
+    { budget: Infinity }
+  );
+  const pointAt = (budget: number, quantities: Quantities): BudgetPoint => {
+    const { covered, dayProfit } = dayWith(stall, target, quantities);
+    return { budget, portions: covered, dayProfit };
+  };
+
+  const points = [pointAt(0, new Map())];
+  for (let level = coveredBefore + 1; level <= target; level++) {
+    const point = pointAt(costOf(level, 0), quantitiesFor(level, 0));
+    if (points.at(-1)!.budget === point.budget) points.pop();
+    points.push(point);
+  }
+  if (fullTotal > points.at(-1)!.budget) points.push({ ...points.at(-1)!, budget: fullTotal });
+
+  return {
+    points,
+    breakEven: points[0].dayProfit < 0 ? (points.find((p) => p.dayProfit >= 0)?.budget ?? null) : null,
+    everything: needTotal,
+    withSpare: fullTotal,
+  };
+}
+
+export function planPurchase(business: Business, options: PlanOptions = {}): PurchasePlan {
+  const { province } = business;
+  const { budget, items, includeSafetyStock = true } = options;
+  const {
+    wanted,
+    chosen,
+    replaced,
+    stall,
+    drafts,
+    onHand,
+    allowed,
+    suppliers,
+    maxSuppliers,
+    target,
+    coveredBefore,
+    quantitiesFor,
+    costOf,
+    needTotal,
+    fullTotal,
+  } = shoppingFor(business, options);
 
   // Cover every portion first; only money left after that goes to spare stock.
   let level = target;
@@ -260,16 +351,11 @@ export function planPurchase(business: Business, options: PlanOptions = {}): Pur
   const [cheapestAlone] = suppliers
     .map((supplier) => ({ name: supplier.name, total: priceAt(quantities, supplier) }))
     .sort((a, b) => a.total - b.total);
-  const stall = { ...business, orders };
-  const asIs = portionCoverage(stall, { portions: target, withDrafts: true });
+  const asIs = dayWith(stall, target, new Map());
   const { bepPortions } = profitOf(business);
   const canBreakEven =
     !wanted?.length && bepPortions !== null && bepPortions <= target && asIs.dayProfit < 0;
-  const afterwards = portionCoverage(stall, {
-    portions: target,
-    withDrafts: true,
-    extraStock: Object.fromEntries([...quantities].map(([ing, qty]) => [ing.id, qty])),
-  });
+  const afterwards = dayWith(stall, target, quantities);
 
   return {
     target,

@@ -1,14 +1,13 @@
 import type { Ingredient, ProvinceConfig, PurchaseOrder } from '../types/stockpilot.js';
 import { simulateDynamicBEP } from '../utils/calculations.js';
 import type { Business } from './business.js';
-import { waitingDraftQty } from './coverage.js';
+import { profitOf } from './profit.js';
 import type { PlanOrder, PurchasePlan } from './purchasePlan.js';
 
-/** Changes the AI may suggest. Nothing happens until the owner taps the button on the card. */
-export type Proposal = OrdersProposal | StockProposal | MenuPriceProposal;
+/** A change that belongs to a suggestion. Nothing happens until the owner taps its button. */
+export type Proposal = OrdersProposal | MenuPriceProposal;
 
 export interface OrdersProposal {
-  id: string;
   kind: 'orders';
   orders: PlanOrder[];
   total: number;
@@ -16,23 +15,12 @@ export interface OrdersProposal {
   target: number;
   coveredBefore: number;
   coveredAfter: number;
-  /** Whether `coveredBefore` includes goods in drafts that are still waiting. */
-  countsDrafts: boolean;
   usualSupplier: PurchasePlan['usualSupplier'];
   /** Ids of waiting drafts that these orders take the place of. */
   replaces: string[];
-  /** The numbers this was worked out from, see `planBasis`. */
-  basis: string;
-}
-
-export interface StockProposal {
-  id: string;
-  kind: 'stock';
-  changes: { ingredientId: string; name: string; unit: string; from: number; to: number }[];
 }
 
 export interface MenuPriceProposal {
-  id: string;
   kind: 'menu_price';
   changes: {
     menuId: string;
@@ -45,44 +33,44 @@ export interface MenuPriceProposal {
   }[];
 }
 
-/** Stock, waiting drafts and supplier prices: when one changes, a shopping plan no longer fits. */
-export function planBasis({ province, ingredients, orders }: Business): string {
-  const drafts = waitingDraftQty(orders);
-  return ingredients
-    .map((ing) =>
-      [
-        ing.currentStock,
-        (drafts[ing.id] ?? 0).toFixed(2),
-        ...province.suppliers.map((supplier) => ing.supplierQuotes[supplier.id]),
-      ].join(' ')
-    )
-    .join('|');
+/** Turns a shopping plan into drafts the owner can accept. Nothing when it buys nothing. */
+export function ordersProposal(business: Business, plan: PurchasePlan): OrdersProposal | undefined {
+  if (!plan.orders.length) return undefined;
+  return {
+    kind: 'orders',
+    orders: plan.orders,
+    total: plan.total,
+    target: plan.target,
+    coveredBefore: plan.stallCoveredBefore,
+    coveredAfter: plan.stallCoveredAfter,
+    usualSupplier: plan.usualSupplier,
+    replaces: plan.replacedDrafts.orderIds,
+  };
 }
 
-/** Whether the numbers on a card have changed since it was made. */
-export function isOutdated(proposal: Proposal, business: Business): boolean {
-  switch (proposal.kind) {
-    case 'orders':
-      return proposal.basis !== planBasis(business);
-    case 'stock':
-      return proposal.changes.some(
-        (c) => business.ingredients.find((i) => i.id === c.ingredientId)?.currentStock !== c.from
-      );
-    case 'menu_price':
-      return proposal.changes.some(
-        (c) => business.province.menus.find((m) => m.id === c.menuId)?.sellingPrice !== c.from
-      );
-  }
+/** New selling prices, by menu id. Nothing when no price really changes. */
+export function priceProposal(
+  business: Business,
+  prices: Record<string, number>
+): MenuPriceProposal | undefined {
+  const changes = profitOf(business).menus.flatMap((dish) => {
+    const to = prices[dish.menuId] ?? dish.price;
+    if (to === dish.price) return [];
+    return [
+      {
+        menuId: dish.menuId,
+        name: dish.name,
+        from: dish.price,
+        to,
+        profitFrom: dish.profitPerPortion,
+        profitTo: to - dish.hpp,
+      },
+    ];
+  });
+  return changes.length ? { kind: 'menu_price', changes } : undefined;
 }
 
-let made = 0;
-
-export function newProposalId(): string {
-  made += 1;
-  return `usul-${Date.now().toString(36)}-${made}`;
-}
-
-/** The parts of the app's data that a card can change. */
+/** The parts of the app's data that a proposal can change. */
 export interface AppData {
   ingredients: Ingredient[];
   orders: PurchaseOrder[];
@@ -126,7 +114,7 @@ function draftOrders(data: AppData, proposal: OrdersProposal, province: Province
       totalAmount: order.total,
       status: 'Menunggu Persetujuan',
       triggerTitle: `Belanja sampai ${proposal.coveredAfter} porsi`,
-      riskBadge: 'Rencana dari Tanya AI',
+      riskBadge: 'Rencana dari Saran',
       agentReasoning: `Bagian dari rencana belanja ${proposal.orders.length} pemasok. Stok cukup ${proposal.coveredBefore} porsi sebelum dan ${proposal.coveredAfter} porsi sesudah belanja.`,
       bepBefore: bepPortions,
       bepAfter: bepPortions,
@@ -135,7 +123,7 @@ function draftOrders(data: AppData, proposal: OrdersProposal, province: Province
   });
 }
 
-/** What the data looks like after the owner taps the button on a card. */
+/** What the data looks like after the owner taps the button. */
 export function applyProposal(
   data: AppData,
   proposal: Proposal,
@@ -151,14 +139,6 @@ export function applyProposal(
       );
       return { ...data, orders: [...draftOrders(data, proposal, province, now), ...kept] };
     }
-    case 'stock':
-      return {
-        ...data,
-        ingredients: data.ingredients.map((ing) => {
-          const change = proposal.changes.find((c) => c.ingredientId === ing.id);
-          return change ? { ...ing, currentStock: change.to } : ing;
-        }),
-      };
     case 'menu_price':
       return {
         ...data,

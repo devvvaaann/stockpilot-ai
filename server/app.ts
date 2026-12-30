@@ -22,8 +22,8 @@ import {
   rankSuppliersForIngredient,
   simulateDynamicBEP,
 } from '../src/utils/calculations.js';
-import { chatRoute, hourlyLimit } from './chat.js';
 import { getGeminiClient } from './gemini.js';
+import { hourlyLimit, suggestionsRoute } from './suggestions.js';
 
 const agentFunctionDeclarations: FunctionDeclaration[] = [
   {
@@ -602,21 +602,21 @@ export interface AppOptions {
   /** How to reach Gemini. Gives null when no key is set. */
   gemini?: () => GoogleGenAI | null;
   /** How often one visitor may use Gemini. The key is paid for by the owner of the app. */
-  questionsPerHour?: number;
+  requestsPerHour?: number;
 }
 
 /** Everything behind /api. `server.ts` runs it locally, `api/index.ts` on Vercel. */
 export function createApp({
   gemini = getGeminiClient,
-  questionsPerHour = Number(process.env.AI_LIMIT_PER_HOUR) || 60,
+  requestsPerHour = Number(process.env.AI_LIMIT_PER_HOUR) || 30,
 }: AppOptions = {}) {
   const app = express();
-  const mayAskGemini = hourlyLimit(questionsPerHour);
+  const mayAskGemini = hourlyLimit(requestsPerHour);
   // Vercel and Codespaces put one proxy in front, which passes on the visitor's address.
   app.set('trust proxy', 1);
   app.use(express.json());
 
-  app.post('/api/ai/chat', chatRoute(gemini, mayAskGemini));
+  app.post('/api/ai/suggestions', suggestionsRoute(gemini, mayAskGemini));
 
   app.get('/api/health', (_req, res) => {
     res.json({

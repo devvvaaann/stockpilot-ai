@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planPurchase } from '../src/ai/purchasePlan.js';
-import { runTool, toolDefinitions, ToolError } from '../src/ai/tools.js';
+import { businessOverview, runTool, toolDefinitions, ToolError } from '../src/ai/tools.js';
 import { draftOrder, PROVINCES, stall } from './helpers.js';
 
 const names = () => toolDefinitions(stall()).map((t) => t.name);
 
-test('every tool has a description, a JSON schema and a label for the screen', () => {
+test('every tool has a description and a JSON schema', () => {
   for (const tool of toolDefinitions(stall())) {
     assert.match(tool.name, /^[a-z_]+$/);
     assert.ok(tool.description.length > 40, tool.name);
     assert.equal(tool.parameters.type, 'object');
-    assert.ok(tool.label.length > 5, tool.name);
   }
   assert.equal(new Set(names()).size, names().length);
 });
@@ -27,9 +26,10 @@ test('every tool runs without arguments or says what is missing', () => {
     const business = stall(id);
     for (const { name } of toolDefinitions(business)) {
       try {
-        const { result, summary } = runTool(business, name, {});
-        assert.equal(typeof result, 'object', name);
-        assert.ok(summary.length > 5, name);
+        const calculation = runTool(business, name, {});
+        assert.equal(calculation.tool, name);
+        assert.equal(typeof calculation.result, 'object', name);
+        assert.ok(calculation.summary.length > 5, name);
       } catch (error) {
         assert.ok(error instanceof ToolError, `${name}: ${error}`);
       }
@@ -42,107 +42,95 @@ test('an unknown tool or a wrong argument is refused with a clear message', () =
   const refused = (name: string, args: Record<string, unknown>) =>
     assert.throws(() => runTool(business, name, args), (e) => e instanceof ToolError && e.message.length > 10);
   refused('send_order', {});
+  refused('toString', {});
   refused('plan_purchase', { budget: -5 });
   refused('plan_purchase', { budget: 'banyak' });
   refused('plan_purchase', { ingredientIds: ['keju'] });
   refused('compare_suppliers', {});
   refused('simulate_profit', {});
   refused('simulate_profit', { ingredientPrices: [{ ingredientId: 'dada-ayam' }] });
+  refused('simulate_profit', { menuPrices: [{ menuId: 'jb-geprek-dadak', newPrice: 0 }] });
   refused('recommend_menu_price', { targetMarginPct: 100 });
-  refused('propose_stock_update', { changes: [{ ingredientId: 'dada-ayam', newStock: -1 }] });
-  refused('propose_menu_price', { changes: [{ menuId: 'jb-geprek-dadak', newPrice: 0 }] });
 });
 
-test('names are accepted where ids are expected', () => {
-  const { result } = runTool(stall(), 'compare_suppliers', { ingredientId: 'Cabai' });
+test('full names are accepted where ids are expected, loose words are not', () => {
+  const { result } = runTool(stall(), 'compare_suppliers', { ingredientId: ' cabai rawit merah ' });
   assert.equal((result as any).ingredientId, 'cabai-rawit');
+  assert.throws(() => runTool(stall(), 'compare_suppliers', { ingredientId: 'cabai' }), /cabai-rawit \(Cabai Rawit Merah\)/);
 });
 
 test('the overview tells whether tomorrow\'s stock reaches break-even', () => {
-  const { result } = runTool(stall(), 'get_business_overview', {});
-  assert.equal((result as any).stock.portionsCovered, 32);
-  assert.equal((result as any).stock.portionsNeeded, 110);
-  assert.deepEqual((result as any).stock.stops.map((s: any) => s.name), ['Dada Ayam Fillet']);
-  assert.equal((result as any).stock.dayProfit, -215_748);
-  assert.equal((result as any).profit.breakEvenPortions, 88);
+  const overview = businessOverview(stall());
+  assert.equal(overview.stock.portionsCovered, 32);
+  assert.equal(overview.stock.portionsNeeded, 110);
+  assert.deepEqual(overview.stock.stops.map((s) => s.name), ['Dada Ayam Fillet']);
+  assert.equal(overview.stock.dayProfit, -215_748);
+  assert.equal(overview.profit.breakEvenPortions, 88);
 });
 
-test('plan_purchase only calculates, propose_purchase_order makes a card to approve', () => {
+test('waiting drafts are in the overview, with what is in them', () => {
+  const orders = [
+    draftOrder('jawa-barat', 'jb-unggas-jaya', { 'dada-ayam': 14.5 }),
+    draftOrder('jawa-barat', 'jb-tani-priangan', { 'cabai-rawit': 1 }, 'Terkirim ke Pemasok'),
+  ];
+  const overview = businessOverview(stall('jawa-barat', { orders }));
+  assert.equal(overview.stock.portionsCovered, 32);
+  assert.equal(overview.stock.portionsCoveredWithWaitingDrafts, 51);
+  assert.deepEqual(
+    overview.waitingDrafts.map((draft) => [draft.supplier, draft.total, draft.items.map((i) => `${i.qty} ${i.unit} ${i.name}`)]),
+    [['Mitra Unggas Jaya', 718_250, ['14.5 kg Dada Ayam Fillet']]]
+  );
+});
+
+/* ---- What the owner can do with a calculation ---- */
+
+test('a purchase that buys something can be put into the orders', () => {
   const business = stall();
-  assert.equal(runTool(business, 'plan_purchase', { budget: 500_000 }).proposal, undefined);
-  const { proposal } = runTool(business, 'propose_purchase_order', { budget: 500_000 });
-  assert.equal(proposal?.kind, 'orders');
-  const plan = planPurchase(business, { budget: 500_000 });
-  assert.equal(proposal?.kind === 'orders' && proposal.total, plan.total);
-});
-
-test('an exact amount asked for by the owner is ordered as asked', () => {
-  const { proposal } = runTool(stall(), 'propose_purchase_order', {
-    items: [{ ingredientId: 'dada-ayam', qty: 10 }],
-  });
+  const { proposal } = runTool(business, 'plan_purchase', { budget: 500_000 });
   assert.ok(proposal?.kind === 'orders');
-  assert.equal(proposal.orders.length, 1);
-  assert.deepEqual(proposal.orders[0].lines.map((l) => [l.ingredientId, l.qty, l.unitPrice]), [['dada-ayam', 10, 48_500]]);
-  assert.equal(proposal.total, 500_000);
+  assert.equal(proposal.total, planPurchase(business, { budget: 500_000 }).total);
 });
 
-test('the owner can name the supplier', () => {
-  const { proposal } = runTool(stall(), 'propose_purchase_order', {
+test('exact amounts from one supplier are ordered as asked', () => {
+  const { proposal } = runTool(stall(), 'plan_purchase', {
     items: [{ ingredientId: 'dada-ayam', qty: 10 }],
     supplierId: 'jb-agen-lama',
   });
   assert.ok(proposal?.kind === 'orders');
+  assert.equal(proposal.orders.length, 1);
   assert.equal(proposal.orders[0].supplierId, 'jb-agen-lama');
+  assert.deepEqual(proposal.orders[0].lines.map((l) => [l.ingredientId, l.qty]), [['dada-ayam', 10]]);
   assert.equal(proposal.total, 545_000);
 });
 
-test('no order card is made when there is nothing to buy', () => {
+test('with nothing to buy there is nothing to order', () => {
   const business = stall();
   for (const ing of business.ingredients) ing.currentStock = ing.maxCapacity;
-  const { proposal, result } = runTool(business, 'propose_purchase_order', {});
+  const { proposal, summary } = runTool(business, 'plan_purchase', {});
   assert.equal(proposal, undefined);
-  assert.match(JSON.stringify(result), /tidak ada/i);
+  assert.match(summary, /tidak ada/i);
 });
 
-test('goods that are only in waiting drafts are not called stock', () => {
-  const need = planPurchase(stall()).orders;
-  const drafts = need.map((o) =>
-    draftOrder('jawa-barat', o.supplierId, Object.fromEntries(o.lines.map((l) => [l.ingredientId, l.qty])))
-  );
-  const { result, proposal } = runTool(stall('jawa-barat', { orders: drafts }), 'propose_purchase_order', {});
-  assert.equal(proposal, undefined);
-  assert.match((result as any).note, /draf yang menunggu persetujuan/);
-});
-
-test('a stock correction shows the old and the new amount', () => {
-  const { proposal } = runTool(stall(), 'propose_stock_update', {
-    changes: [{ ingredientId: 'dada-ayam', newStock: 3 }],
-  });
-  assert.ok(proposal?.kind === 'stock');
-  assert.deepEqual(proposal.changes, [
-    { ingredientId: 'dada-ayam', name: 'Dada Ayam Fillet', unit: 'kg', from: 4.5, to: 3 },
-  ]);
-});
-
-test('a price change shows what it does to the profit per portion', () => {
-  const { proposal } = runTool(stall(), 'propose_menu_price', {
-    changes: [{ menuId: 'jb-geprek-dadak', newPrice: 19_000 }],
+test('a suggested selling price can be used, and shows what it does to the profit per portion', () => {
+  const { proposal } = runTool(stall(), 'recommend_menu_price', {
+    menuIds: ['jb-geprek-dadak'],
+    ingredientPrices: [{ ingredientId: 'dada-ayam', changePct: 20 }],
   });
   assert.ok(proposal?.kind === 'menu_price');
-  assert.deepEqual(proposal.changes, [
-    {
-      menuId: 'jb-geprek-dadak', name: 'Paket Ayam Geprek Sambal Dadak',
-      from: 18_000, to: 19_000, profitFrom: 3_127, profitTo: 4_127,
-    },
-  ]);
+  assert.deepEqual(proposal.changes.map(({ menuId, from, to }) => [menuId, from, to]), [['jb-geprek-dadak', 18_000, 19_500]]);
+  assert.deepEqual([proposal.changes[0].profitFrom, proposal.changes[0].profitTo], [3_127, 4_627]);
 });
 
-test('waiting drafts are part of the overview and of the order list', () => {
-  const business = stall('jawa-barat', { orders: [draftOrder('jawa-barat', 'jb-unggas-jaya', { 'dada-ayam': 14.5 })] });
-  const overview = runTool(business, 'get_business_overview', {}).result as any;
-  assert.equal(overview.stock.portionsCovered, 32);
-  assert.equal(overview.stock.portionsCoveredWithWaitingDrafts, 51);
-  const orders = runTool(business, 'list_orders', {}).result as any;
-  assert.equal(orders.waitingForApproval.length, 1);
-  assert.equal(orders.waitingForApproval[0].total, 718_250);
+test('a price that is fine as it is has no button', () => {
+  const cheaper = stall('jawa-barat', { ingredient: { 'dada-ayam': { previousMarketPrice: 60_000 } } });
+  assert.equal(runTool(cheaper, 'recommend_menu_price', {}).proposal, undefined);
+});
+
+test('trying out selling prices can be used too, but not a wish about anything else', () => {
+  const menuPrices = [{ menuId: 'jb-geprek-telur', newPrice: 21_000 }];
+  const trial = runTool(stall(), 'simulate_profit', { menuPrices });
+  assert.ok(trial.proposal?.kind === 'menu_price');
+  assert.deepEqual(trial.proposal.changes.map(({ menuId, to }) => [menuId, to]), [['jb-geprek-telur', 21_000]]);
+  assert.equal(runTool(stall(), 'simulate_profit', { menuPrices, volumeChangePct: 10 }).proposal, undefined);
+  assert.equal(runTool(stall(), 'simulate_profit', { portions: 150 }).proposal, undefined);
 });

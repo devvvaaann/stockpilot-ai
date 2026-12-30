@@ -8,7 +8,7 @@ import type {
 } from '../types/stockpilot.js';
 import { withMenuPrices } from '../utils/calculations.js';
 
-/** What the app sends along with a question: the owner's numbers as they are right now. */
+/** What the app sends to the server: the owner's numbers as they are right now. */
 export interface AiState {
   provinceId: ProvinceId;
   ingredients: Ingredient[];
@@ -24,7 +24,7 @@ export interface Business {
   orders: PurchaseOrder[];
 }
 
-export const MAX_ORDERS = 40;
+const MAX_ORDERS = 40;
 const STATUSES: PurchaseOrder['status'][] = [
   'Menunggu Persetujuan',
   'Terkirim ke Pemasok',
@@ -47,6 +47,9 @@ function sanitizeIngredient(base: Ingredient, sent: Loose | undefined): Ingredie
   return {
     ...base,
     currentStock: numberWithin(sent.currentStock, 0, 100_000, base.currentStock),
+    tomorrowPredictedPortions: Number.isInteger(sent.tomorrowPredictedPortions)
+      ? numberWithin(sent.tomorrowPredictedPortions, 1, 100_000, base.tomorrowPredictedPortions)
+      : base.tomorrowPredictedPortions,
     safetyStock: numberWithin(sent.safetyStock, 0, 100_000, base.safetyStock),
     regularPrice: numberWithin(sent.regularPrice, 1, 1e8, base.regularPrice),
     marketPrice: numberWithin(sent.marketPrice, 1, 1e8, base.marketPrice),

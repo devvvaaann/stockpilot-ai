@@ -15,7 +15,7 @@
   },
   "secrets": {
     "GEMINI_API_KEY": {
-      "description": "Lets Gemini answer in the Tanya tab. Without it the app answers with its own rules.",
+      "description": "Lets Gemini add its own suggestions in the Saran tab. Without it the app shows the ones it works out itself.",
       "documentationUrl": "https://aistudio.google.com/apikey"
     }
   }

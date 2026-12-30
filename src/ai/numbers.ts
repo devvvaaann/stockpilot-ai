@@ -3,8 +3,6 @@ export type AmountKind = 'rupiah' | 'percent' | 'qty' | 'portions' | 'number';
 export interface Amount {
   kind: AmountKind;
   value: number;
-  /** Where the amount starts in the text, so callers can tell which word it belongs to. */
-  index: number;
   /** The amount as written. */
   text: string;
   /** What the last written digit stands for: 100.000 in "1,3 juta". Tells how far it was rounded. */
@@ -48,7 +46,6 @@ export function readAmounts(text: string): Amount[] {
     found.push({
       kind,
       value,
-      index: match.index,
       text: text.slice(match.index, match.index + match[0].length).trim(),
       step: multiplier / 10 ** decimals,
     });

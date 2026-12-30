@@ -63,7 +63,7 @@ export interface MenuPriceAdvice {
 }
 
 /** Menu prices on the board go up in steps of Rp500. */
-const PRICE_STEP = 500;
+export const PRICE_STEP = 500;
 
 const percentOf = (part: number, whole: number) => Number(((part / whole) * 100).toFixed(1));
 const changed = (price: number, change: PriceChange) =>
@@ -123,6 +123,108 @@ function dailyUse(business: Business, ingredientId: string): number {
   }, 0);
 }
 
+/** The highest price of one ingredient, in steps of Rp100, at which the day still makes no loss. */
+function highestPrice(
+  business: Business,
+  ingredientId: string,
+  conditions: { portions: number; fixedCost?: number }
+): number | null {
+  const ing = business.ingredients.find((i) => i.id === ingredientId)!;
+  const use = dailyUse(business, ingredientId) * (conditions.portions / profitOf(business).portions);
+  if (!use) return null;
+  const profitAt = (newPrice: number) =>
+    profitOf(
+      {
+        ...business,
+        ingredients: withIngredientPrices(business.ingredients, [{ ingredientId, newPrice }]),
+      },
+      conditions
+    ).dailyProfit;
+  let price = Math.floor((ing.marketPrice + profitOf(business, conditions).dailyProfit / use) / 100) * 100;
+  // The cost is rounded per dish, so step down if the rounding tipped the day into a loss.
+  while (price > 0 && profitAt(price) < 0) price -= 100;
+  return price > 0 ? price : null;
+}
+
+export interface PriceLimit {
+  ingredientId: string;
+  name: string;
+  unit: string;
+  price: number;
+  maxPrice: number;
+  /** How far the price may still go up, in percent. */
+  risePct: number;
+}
+
+/**
+ * How far each ingredient may get dearer, by itself, before the day makes a loss.
+ * The tightest first. Empty when the day makes no profit in the first place.
+ */
+export function priceLimits(
+  business: Business,
+  portions = profitOf(business).portions
+): PriceLimit[] {
+  if (profitOf(business, { portions }).dailyProfit <= 0) return [];
+  return business.ingredients
+    .flatMap((ing): PriceLimit[] => {
+      const maxPrice = highestPrice(business, ing.id, { portions });
+      if (maxPrice === null) return [];
+      const risePct = percentOf(maxPrice - ing.marketPrice, ing.marketPrice);
+      return [
+        { ingredientId: ing.id, name: ing.name, unit: ing.unit, price: ing.marketPrice, maxPrice, risePct },
+      ];
+    })
+    .sort((a, b) => a.risePct - b.risePct);
+}
+
+export interface DishTrial {
+  menuId: string;
+  name: string;
+  /** Cost per portion. */
+  cost: number;
+  price: number;
+  newPrice: number;
+  portions: number;
+  /** Fewest portions at the new price that earn what the dish earns now. Null when no number is enough. */
+  enoughPortions: number | null;
+}
+
+/** What other selling prices do to the day, dish by dish. */
+export function tryMenuPrices(
+  business: Business,
+  prices: Record<string, number>,
+  portions?: number
+): { dishes: DishTrial[]; profitNow: number; profitThen: number } {
+  const now = profitOf(business, { portions });
+  const busier = now.portions / profitOf(business).portions;
+  const then = profitOf(
+    { ...business, province: withMenuPrices(business.province, prices) },
+    { portions }
+  );
+  return {
+    dishes: now.menus.map((dish, i) => {
+      const { price: newPrice, profitPerPortion } = then.menus[i];
+      const sold = dish.dailyPortions * busier;
+      return {
+        menuId: dish.menuId,
+        name: dish.name,
+        cost: dish.hpp,
+        price: dish.price,
+        newPrice,
+        portions: Math.round(sold),
+        enoughPortions:
+          newPrice === dish.price
+            ? Math.round(sold)
+            : profitPerPortion > 0
+              ? Math.max(0, Math.ceil((dish.profitPerPortion * sold) / profitPerPortion - 1e-9))
+              : null,
+      };
+    }),
+    profitNow: now.dailyProfit,
+    profitThen: then.dailyProfit,
+  };
+}
+
 export function simulateProfit(business: Business, whatIf: WhatIf): ProfitSimulation {
   const before = profitOf(business);
   const menuPrices = Object.fromEntries(
@@ -150,20 +252,8 @@ export function simulateProfit(business: Business, whatIf: WhatIf): ProfitSimula
       `${ing.name}: ${formatRupiah(old.marketPrice)} jadi ${formatRupiah(ing.marketPrice)} per ${ing.unit}`
     );
 
-    const use = dailyUse(business, ing.id) * (portions / before.portions);
-    if (!use) return;
-    const profitAt = (price: number) =>
-      profitOf(
-        {
-          ...scenario,
-          ingredients: withIngredientPrices(scenario.ingredients, [{ ingredientId: ing.id, newPrice: price }]),
-        },
-        conditions
-      ).dailyProfit;
-    let maxPrice = Math.floor((ing.marketPrice + after.dailyProfit / use) / 100) * 100;
-    // HPP is rounded per dish, so step down if the rounding tipped it into a loss.
-    while (maxPrice > 0 && profitAt(maxPrice) < 0) maxPrice -= 100;
-    if (maxPrice > 0) limits.push({ ingredientId: ing.id, name: ing.name, unit: ing.unit, maxPrice });
+    const maxPrice = highestPrice(scenario, ing.id, conditions);
+    if (maxPrice !== null) limits.push({ ingredientId: ing.id, name: ing.name, unit: ing.unit, maxPrice });
   });
   for (const menu of business.province.menus) {
     if (menu.id in menuPrices) {
