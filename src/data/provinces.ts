@@ -1,4 +1,4 @@
-import { ProvinceConfig, ProvinceId } from '../types/stockpilot';
+import { ProvinceConfig, ProvinceId } from '../types/stockpilot.js';
 
 export const PROVINCE_CONFIGS: Record<ProvinceId, ProvinceConfig> = {
   'jawa-barat': {
@@ -202,7 +202,8 @@ export const PROVINCE_CONFIGS: Record<ProvinceId, ProvinceConfig> = {
         maxCapacity: 15,
         safetyStock: 2.0,
         baseSafetyStock: 2.0,
-        recipeUsagePerPortion: 0.04,
+        // Only one dish has egg: its portions x its amount, spread over all portions.
+        recipeUsagePerPortion: (30 * 0.06) / 110,
         tomorrowPredictedPortions: 110,
         regularPrice: 29500,
         marketPrice: 28800,
@@ -468,7 +469,8 @@ export const PROVINCE_CONFIGS: Record<ProvinceId, ProvinceConfig> = {
         maxCapacity: 14,
         safetyStock: 2.0,
         baseSafetyStock: 2.0,
-        recipeUsagePerPortion: 0.045,
+        // Only one dish has egg: its portions x its amount, spread over all portions.
+        recipeUsagePerPortion: (35 * 0.06) / 120,
         tomorrowPredictedPortions: 120,
         regularPrice: 28500,
         marketPrice: 27800,
@@ -734,7 +736,8 @@ export const PROVINCE_CONFIGS: Record<ProvinceId, ProvinceConfig> = {
         maxCapacity: 15,
         safetyStock: 2.2,
         baseSafetyStock: 2.2,
-        recipeUsagePerPortion: 0.05,
+        // Only one dish has egg: its portions x its amount, spread over all portions.
+        recipeUsagePerPortion: (30 * 0.07) / 105,
         tomorrowPredictedPortions: 105,
         regularPrice: 30000,
         marketPrice: 29200,

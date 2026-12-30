@@ -39,6 +39,8 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // GitHub Codespaces opens the app at https://<codespace>-3000.app.github.dev.
+      allowedHosts: ['.app.github.dev'],
     },
   };
 });

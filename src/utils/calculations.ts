@@ -4,8 +4,8 @@ import {
   ProvinceConfig,
   ProvinceId,
   Supplier,
-} from '../types/stockpilot';
-import { PROVINCE_CONFIGS } from '../data/provinces';
+} from '../types/stockpilot.js';
+import { PROVINCE_CONFIGS } from '../data/provinces.js';
 
 export function formatRupiah(value: number): string {
   return 'Rp' + Math.round(value).toLocaleString('id-ID');
@@ -48,6 +48,30 @@ export function calculateProcurementQty(
     adjustedSafetyStock,
     safetyReduced,
   };
+}
+
+/** The province with the owner's own selling prices in place of the starting ones. */
+export function withMenuPrices(
+  province: ProvinceConfig,
+  menuPrices: Record<string, number> = {}
+): ProvinceConfig {
+  return {
+    ...province,
+    menus: province.menus.map((menu) => ({
+      ...menu,
+      sellingPrice: menuPrices[menu.id] ?? menu.sellingPrice,
+    })),
+  };
+}
+
+/** Saved ingredients keep the owner's stock and prices, but recipe amounts always come with the app. */
+export function withCurrentRecipes(province: ProvinceConfig, saved: Ingredient[]): Ingredient[] {
+  return saved.map((ing) => ({
+    ...ing,
+    recipeUsagePerPortion:
+      province.ingredients.find((i) => i.id === ing.id)?.recipeUsagePerPortion ??
+      ing.recipeUsagePerPortion,
+  }));
 }
 
 export interface MenuBEPDetail {

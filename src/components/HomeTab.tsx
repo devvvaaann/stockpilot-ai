@@ -516,8 +516,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
               <p className="text-xs text-white/75 line-clamp-2">
                 Pemasok: {pendingPOs[0].supplierName} (
-                {pendingPOs[0].supplierCity}) · Hemat{' '}
-                {formatRupiah(pendingPOs[0].savingsAmount)}
+                {pendingPOs[0].supplierCity})
+                {pendingPOs[0].savingsAmount > 0 &&
+                  ` · Hemat ${formatRupiah(pendingPOs[0].savingsAmount)}`}
               </p>
 
               <div className="flex items-center gap-2 pt-1">

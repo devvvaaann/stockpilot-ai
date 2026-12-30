@@ -130,11 +130,13 @@ export const ProactiveAlertModal: React.FC<ProactiveAlertModalProps> = ({
                 <span className="text-xs font-semibold text-white truncate">
                   {alert.recommendedSupplier} · {alert.supplierCity}
                 </span>
-                <span
-                  className="text-xs font-mono-num font-semibold shrink-0 text-emerald-400"
-                >
-                  Hemat {formatRupiah(alert.savingsAmount)}
-                </span>
+                {alert.savingsAmount > 0 && (
+                  <span
+                    className="text-xs font-mono-num font-semibold shrink-0 text-emerald-400"
+                  >
+                    Hemat {formatRupiah(alert.savingsAmount)}
+                  </span>
+                )}
               </div>
               <div className="space-y-1">
                 {po.items.slice(0, 3).map((item) => (

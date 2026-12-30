@@ -13,7 +13,7 @@ export type FilterCategory =
   | 'Pemasok Terbaik'
   | 'BEP Menu';
 
-export type NavTab = 'beranda' | 'stok' | 'pesanan' | 'simulasi';
+export type NavTab = 'beranda' | 'stok' | 'saran' | 'pesanan' | 'simulasi';
 
 export interface Supplier {
   id: string;
